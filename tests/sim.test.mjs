@@ -1,0 +1,139 @@
+// Headless gameplay tests: run with `node --test tests/`
+// They drive the real DolphinController with scripted input and check the movement rules.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DolphinController } from '../js/dolphin/controller.js';
+import { groundH, waveH } from '../js/world/heights.js';
+import { DOLPHIN } from '../js/config.js';
+import { rng } from '../js/core/utils.js';
+
+const DT = 1 / 60;
+function run(ctrl, seconds, inputFn, t0 = 0, onStep) {
+  const events = [];
+  let t = t0;
+  for (let i = 0; i < seconds / DT; i++) {
+    t += DT;
+    const ev = ctrl.update(DT, inputFn(t), t);
+    events.push(...ev.map((e) => ({ ...e, t })));
+    assertSane(ctrl, t);
+    onStep?.(ctrl, t);
+  }
+  return { events, t };
+}
+function assertSane(c, t) {
+  for (const v of [c.pos.x, c.pos.y, c.pos.z, c.yaw, c.pitch, c.roll, c.speed]) assert.ok(Number.isFinite(v), `non-finite state at t=${t}`);
+  if (c.mode === 'swim') {
+    assert.ok(c.pos.y >= groundH(c.pos.x, c.pos.z) + DOLPHIN.floorClearance - 0.05, `below sea floor at t=${t}`);
+    assert.ok(c.pos.y <= waveH(c.pos.x, c.pos.z, t) + 0.05, `swimming above the surface at t=${t}`);
+  }
+}
+const idle = () => ({ x: 0, y: 0, boost: false, jump: false });
+
+test('cruises steadily with no input', () => {
+  const c = new DolphinController();
+  run(c, 10, idle);
+  assert.ok(Math.abs(c.speed - DOLPHIN.cruiseSpeed) < 0.5, `speed ${c.speed}`);
+  assert.equal(c.mode, 'swim');
+});
+
+test('turning right reduces yaw (camera-relative right)', () => {
+  const c = new DolphinController();
+  const y0 = c.yaw;
+  run(c, 0.5, () => ({ x: 1, y: 0, boost: false, jump: false }));
+  assert.ok(c.yaw < y0, `yaw ${y0} -> ${c.yaw}`);
+  assert.ok(c.roll > 0.1, 'banks into the turn');
+});
+
+test('boost accelerates and releasing slows down', () => {
+  const c = new DolphinController();
+  run(c, 3, () => ({ x: 0, y: 0, boost: true, jump: false }));
+  assert.ok(c.speed > DOLPHIN.boostSpeed * 0.9, `boost speed ${c.speed}`);
+  run(c, 4, idle);
+  assert.ok(c.speed < DOLPHIN.cruiseSpeed + 1.5, `slowed to ${c.speed}`);
+});
+
+test('diving goes deep but never through the sea floor', () => {
+  const c = new DolphinController();
+  let maxDepth = 0;
+  run(c, 6, () => ({ x: 0.3, y: -1, boost: true, jump: false }), 0, (cc) => { maxDepth = Math.max(maxDepth, cc.depth); });
+  assert.ok(maxDepth > 8, `max depth ${maxDepth}`);
+});
+
+test('jump button breaches, flies an arc and splashes back in', () => {
+  const c = new DolphinController();
+  let pressed = false;
+  const { events } = run(c, 5, (t) => {
+    const j = t > 0.3 && !pressed; if (j) pressed = true;
+    return { x: 0, y: 0, boost: false, jump: j };
+  });
+  const breach = events.find((e) => e.type === 'breach');
+  const splash = events.find((e) => e.type === 'splash');
+  assert.ok(breach, 'breached');
+  assert.ok(splash && splash.t > breach.t, 'splashed back in');
+  assert.ok(splash.height > 2.5 && splash.height < 9, `jump height ${splash.height}`);
+  assert.ok(splash.airTime > 0.8, `air time ${splash.airTime}`);
+});
+
+test('steering in the air spins the dolphin', () => {
+  const c = new DolphinController();
+  let pressed = false;
+  const { events } = run(c, 5, (t) => {
+    const j = t > 0.3 && !pressed; if (j) pressed = true;
+    return { x: c.mode === 'air' ? 1 : 0, y: 0, boost: false, jump: j };
+  });
+  const splash = events.find((e) => e.type === 'splash');
+  assert.ok(splash && splash.spins >= 1, `spins ${splash?.spins}`);
+});
+
+test('swimming up at cruise from depth gives a small hop; at the surface without boost it just rides', () => {
+  const c = new DolphinController();
+  run(c, 4, idle); // settle at -1.5 m
+  const { events } = run(c, 3, () => ({ x: 0, y: 0.6, boost: false, jump: false }));
+  // riding the surface must not repeatedly bounce out
+  const breaches = events.filter((e) => e.type === 'breach').length;
+  assert.ok(breaches <= 1, `breaches ${breaches}`);
+});
+
+test('cannot swim onto the island', () => {
+  const c = new DolphinController();
+  // head straight for the island centre for a long time, steering towards it
+  run(c, 40, () => {
+    const want = Math.atan2(-c.pos.x, -c.pos.z);
+    let d = want - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    return { x: -Math.max(-1, Math.min(1, d * 2)), y: 0.3, boost: true, jump: false };
+  }, 0, (cc) => {
+    if (cc.mode === 'swim') assert.ok(groundH(cc.pos.x, cc.pos.z) < -0.7, `in shallow water at ${cc.pos.x.toFixed(1)},${cc.pos.z.toFixed(1)}`);
+  });
+});
+
+test('random input fuzz: stays sane and inside the world', () => {
+  const c = new DolphinController();
+  const r = rng(99);
+  let inp = idle();
+  run(c, 240, (t) => {
+    if (r() < 0.03) inp = { x: r() * 2 - 1, y: r() * 2 - 1, boost: r() < 0.4, jump: false };
+    return { ...inp, jump: r() < 0.01 };
+  }, 0, (cc) => assert.ok(Math.hypot(cc.pos.x, cc.pos.z) < DOLPHIN.worldRadius + 60, 'escaped the world'));
+});
+
+test('dolphin model: finite, low-poly budget, faces point outwards', async () => {
+  const { createDolphinGeometry, BODY_TRIANGLES } = await import('../js/dolphin/model.js');
+  const g = createDolphinGeometry();
+  const p = g.attributes.position.array;
+  assert.ok(p.every(Number.isFinite), 'finite positions');
+  const tris = p.length / 9;
+  assert.ok(tris < 2500, `triangle budget: ${tris}`);
+  // every lofted body triangle (they come first) should point away from the body's long axis
+  let out = 0, total = 0;
+  for (let i = 0; i < BODY_TRIANGLES * 9; i += 9) {
+    const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2];
+    const bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2];
+    const nx = ay * bz - az * by, ny = az * bx - ax * bz;
+    const cx = (p[i] + p[i + 3] + p[i + 6]) / 3, cy = (p[i + 1] + p[i + 4] + p[i + 7]) / 3, cz = (p[i + 2] + p[i + 5] + p[i + 8]) / 3;
+    if (cz > 1.15 || cz < -1.1) continue; // nose/tail caps point along the axis
+    total++;
+    const axisY = cz > 0.95 ? -0.06 : 0; // the beak sits below the body's centre line
+    if (nx * cx + ny * (cy - axisY) > 0) out++;
+  }
+  assert.equal(out, total, `outward faces ${out}/${total}`);
+});

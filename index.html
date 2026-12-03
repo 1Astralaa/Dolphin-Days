@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1fb6c9">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Dolphin Days</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<!-- touch layer: floating joystick lives here (left side of the screen) -->
+<div id="touch">
+  <div id="stickBase"></div>
+  <div id="stickKnob"></div>
+  <button id="jumpBtn" class="tbtn">Jump</button>
+  <button id="boostBtn" class="tbtn">Boost</button>
+</div>
+
+<div id="hud" class="hidden">
+  <div class="panel">
+    <div id="hudDepth">Surface</div>
+    <div class="bar"><div id="hudSpeed"></div></div>
+  </div>
+  <div id="toast"></div>
+  <button id="resetBtn" title="Back to start">⟲</button>
+  <div id="fps"></div>
+</div>
+
+<div id="title">
+  <div class="card">
+    <h1>Dolphin <span>Days</span></h1>
+    <p class="tag">Swim, dive and leap through a tropical ocean.</p>
+    <button id="playBtn">Play</button>
+    <div class="help keys">
+      <div><b>W A S D</b> / <b>arrows</b> &nbsp;swim up, down, left, right</div>
+      <div><b>Shift</b> boost &nbsp;·&nbsp; <b>Space</b> jump</div>
+      <div>Steer in the air to spin!</div>
+    </div>
+    <div class="help touchhelp">
+      <div><b>Left thumb</b>: drag to steer (up = swim up, down = dive)</div>
+      <div><b>Boost</b> to speed up · <b>Jump</b> near the surface</div>
+      <div>Steer in the air to spin!</div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
