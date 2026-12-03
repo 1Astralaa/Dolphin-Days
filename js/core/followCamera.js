@@ -20,12 +20,16 @@ export class FollowCamera {
 
   addShake(amount) { this.shake = Math.min(1, this.shake + amount); }
 
-  update(dt, d, t) {
+  // view: optional { yaw, pitch } (mouse aim). The camera then looks where the mouse points,
+  // instantly, while the dolphin turns to catch up.
+  update(dt, d, t, view = null) {
     const inAir = d.mode === 'air';
-    // look direction: horizontal heading plus part of the dive angle
-    const cp = inAir ? 0 : d.pitch * 0.5;
-    const dirX = Math.sin(d.yaw) * Math.cos(cp), dirY = Math.sin(cp), dirZ = Math.cos(d.yaw) * Math.cos(cp);
-    const dist = C.distance + d.speed * C.distanceSpeed;
+    const yaw = view ? view.yaw : d.yaw;
+    // look direction: heading plus part of the dive angle
+    const cp = view ? view.pitch * 0.55 : inAir ? 0 : d.pitch * 0.5;
+    const dirX = Math.sin(yaw) * Math.cos(cp), dirY = Math.sin(cp), dirZ = Math.cos(yaw) * Math.cos(cp);
+    const resp = view ? C.aimResponse : C.posResponse;
+    const dist = C.distance + Math.max(0, d.speed) * C.distanceSpeed;
 
     const want = this.want.set(d.pos.x - dirX * dist, d.pos.y - dirY * dist + C.height, d.pos.z - dirZ * dist);
 
@@ -39,9 +43,9 @@ export class FollowCamera {
 
     if (this.first) { this.pos.copy(want); this.look.set(d.pos.x, d.pos.y, d.pos.z); this.first = false; }
 
-    this.pos.x = damp(this.pos.x, want.x, C.posResponse, dt);
-    this.pos.z = damp(this.pos.z, want.z, C.posResponse, dt);
-    this.pos.y = damp(this.pos.y, want.y, inAir ? C.airYResponse : C.posResponse, dt);
+    this.pos.x = damp(this.pos.x, want.x, resp, dt);
+    this.pos.z = damp(this.pos.z, want.z, resp, dt);
+    this.pos.y = damp(this.pos.y, want.y, inAir ? C.airYResponse : resp, dt);
 
     // collisions with the ground
     const g = groundH(this.pos.x, this.pos.z) + 0.8;
@@ -51,11 +55,14 @@ export class FollowCamera {
     if (Math.abs(this.pos.y - sc) < 0.15) this.pos.y = sc + (dolphinBelow ? -0.15 : 0.15);
 
     // look a bit ahead of the dolphin
-    const f = d.forward();
+    const f = view
+      ? { x: Math.sin(view.yaw) * Math.cos(view.pitch), y: Math.sin(view.pitch), z: Math.cos(view.yaw) * Math.cos(view.pitch) }
+      : d.forward();
     const ahead = inAir ? 1 : 2.5;
-    this.look.x = damp(this.look.x, d.pos.x + f.x * ahead, C.lookResponse, dt);
-    this.look.y = damp(this.look.y, d.pos.y + f.y * ahead + 0.45, C.lookResponse, dt);
-    this.look.z = damp(this.look.z, d.pos.z + f.z * ahead, C.lookResponse, dt);
+    const lr = view ? C.aimResponse * 2 : C.lookResponse;
+    this.look.x = damp(this.look.x, d.pos.x + f.x * ahead, lr, dt);
+    this.look.y = damp(this.look.y, d.pos.y + f.y * ahead + 0.45, lr, dt);
+    this.look.z = damp(this.look.z, d.pos.z + f.z * ahead, lr, dt);
 
     const cam = this.camera;
     cam.position.copy(this.pos);

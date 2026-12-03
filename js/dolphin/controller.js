@@ -2,6 +2,8 @@
 // airborne arcs with spins, and re-entry. Pure logic with no rendering, so it can be tested in Node.
 //
 // Input: { x: -1..1 (right +), y: -1..1 (up +), boost: bool, jump: bool (pressed this frame) }
+// Optional "aim" mode (mouse & keyboard): { aim: { yaw, pitch }, throttle: -1..1 } -> the dolphin
+// turns towards the aimed direction, W/S (throttle) move forward/back and x (A/D) swims sideways.
 // Frame: yaw 0 faces +Z; forward = (sin yaw cos pitch, sin pitch, cos yaw cos pitch).
 import { DOLPHIN as C, WORLD } from '../config.js';
 import { clamp, damp, dampAngle, lerp, wrapAngle, TAU } from '../core/utils.js';
@@ -25,6 +27,7 @@ export class DolphinController {
     this.anim = { phase: 0, amp: 0.08, turn: 0, arch: 0 };
     this.events = [];
     this.depth = 0;
+    this.forced = false;   // true while the world (shore / boundary) is turning the dolphin
   }
 
   forward(out = {}) {
@@ -54,30 +57,54 @@ export class DolphinController {
     this.boosting = input.boost || leaping;
 
     // speed
-    const target = leaping ? C.leapSpeed : input.boost ? C.boostSpeed : C.cruiseSpeed;
+    const aiming = !!input.aim;
+    const throttle = aiming ? (input.throttle || 0) : 1;
+    let target;
+    if (leaping) target = C.leapSpeed;
+    else if (input.boost && throttle >= 0) target = C.boostSpeed;
+    else if (throttle > 0) target = C.cruiseSpeed * throttle;
+    else if (throttle < 0) target = C.backSpeed * throttle;   // swim backwards
+    else target = C.idleSpeed;                               // gentle drift when not moving
     const rate = target > this.speed ? (this.boosting ? C.boostAccel : C.accel) : C.drag;
     this.speed = damp(this.speed, target, rate, dt);
     if (leaping) this.speed = Math.max(this.speed, lerp(C.cruiseSpeed, C.leapSpeed, 0.75));
 
     // steering: tighter turns when slow, wider when fast
     const fast = clamp((this.speed - C.cruiseSpeed) / (C.boostSpeed - C.cruiseSpeed), 0, 1);
-    const targetYawRate = -input.x * lerp(C.turnRate, C.turnRateFast, fast);
-    this.yawRate = damp(this.yawRate, targetYawRate, 8, dt);
+    let targetYawRate, pitchTarget, lean;
+    if (aiming) {
+      // turn towards where the mouse points, as fast as the dolphin can
+      const err = wrapAngle(input.aim.yaw - this.yaw);
+      const maxRate = lerp(C.aimTurnRate, C.turnRateFast * 1.4, fast);
+      targetYawRate = clamp(err * 7, -maxRate, maxRate);
+      pitchTarget = clamp(input.aim.pitch, -C.pitchMax, C.pitchMax);
+      lean = clamp(-targetYawRate / C.turnRate, -1, 1) + input.x * 0.6;
+    } else {
+      targetYawRate = -input.x * lerp(C.turnRate, C.turnRateFast, fast);
+      pitchTarget = input.y * C.pitchMax;
+      lean = input.x;
+    }
+    this.yawRate = damp(this.yawRate, targetYawRate, aiming ? 12 : 8, dt);
     this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
 
-    let pitchTarget = input.y * C.pitchMax;
     if (leaping) pitchTarget = Math.max(pitchTarget, C.leapPitch);
     const prevPitch = this.pitch;
-    this.pitch = damp(this.pitch, pitchTarget, leaping ? 7 : C.pitchResponse, dt);
+    this.pitch = damp(this.pitch, pitchTarget, leaping ? 7 : aiming ? C.aimPitchResponse : C.pitchResponse, dt);
 
     // bank into turns, settle any leftover spin from a jump
-    this.roll = dampAngle(this.roll, input.x * C.bankMax * (0.45 + 0.55 * fast), 5, dt);
+    this.roll = dampAngle(this.roll, clamp(lean, -1, 1) * C.bankMax * (0.45 + 0.55 * fast), 5, dt);
 
     // move
     const f = this.forward();
     let nx = this.pos.x + f.x * this.speed * dt;
     let ny = this.pos.y + f.y * this.speed * dt;
     let nz = this.pos.z + f.z * this.speed * dt;
+    if (aiming && input.x) {
+      // swim sideways (A / D): right = (-cos yaw, 0, sin yaw)
+      const side = input.x * C.strafeSpeed * dt;
+      nx += -Math.cos(this.yaw) * side; nz += Math.sin(this.yaw) * side;
+    }
+    this.forced = false;
 
     // shallow water / land: the dolphin can't swim there; slide along and turn away
     // (limit is relative to mean sea level, with room for the wave troughs, so the floor and
@@ -88,7 +115,8 @@ export class DolphinController {
       const gx = groundH(nx + 1, nz) - groundH(nx - 1, nz), gz = groundH(nx, nz + 1) - groundH(nx, nz - 1);
       const away = Math.atan2(-gx, -gz); // downhill = towards deeper water
       this.yaw = dampAngle(this.yaw, away, 4, dt);
-      this.speed = damp(this.speed, C.cruiseSpeed * 0.5, 3, dt);
+      this.speed = damp(this.speed, Math.min(this.speed, C.cruiseSpeed * 0.5), 3, dt);
+      this.forced = true;
       nx = this.pos.x; nz = this.pos.z;
       const len = Math.hypot(gx, gz) || 1;
       nx -= gx / len * 2 * dt * 4; nz -= gz / len * 2 * dt * 4;
@@ -105,6 +133,7 @@ export class DolphinController {
     const dist = Math.hypot(nx, nz);
     if (dist > C.worldRadius) {
       this.yaw = dampAngle(this.yaw, Math.atan2(-nx, -nz), clamp((dist - C.worldRadius) / 15, 0.3, 4), dt);
+      this.forced = true;
     }
 
     // surface: breach if moving up fast enough, otherwise ride just under the waves

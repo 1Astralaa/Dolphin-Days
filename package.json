@@ -1,6 +1,6 @@
 {
   "name": "dolphin-days",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Dolphin Days: a low-poly 3D dolphin game prototype (three.js, no build step)",
   "type": "module",

@@ -8,6 +8,9 @@ export const DOLPHIN = {
   accel: 1.8,            // how quickly speed approaches its target (per second)
   boostAccel: 3.2,       // faster response while boosting
   drag: 1.2,             // slow-down rate when releasing boost
+  idleSpeed: 0.8,        // mouse & keyboard: gentle drift when no movement key is held
+  backSpeed: 2.5,        // mouse & keyboard: swimming backwards (S)
+  strafeSpeed: 4,        // mouse & keyboard: swimming sideways (A / D)
 
   // Steering
   turnRate: 2.1,         // rad/s at cruise speed
@@ -15,6 +18,8 @@ export const DOLPHIN = {
   pitchMax: 1.15,        // max nose up/down angle underwater (rad, ~66°)
   pitchResponse: 3.2,    // how quickly the nose follows the stick
   bankMax: 0.75,         // visual roll into turns (rad)
+  aimTurnRate: 3.4,      // mouse steering: max turn speed towards the aimed direction (rad/s)
+  aimPitchResponse: 5,   // mouse steering: how quickly the nose follows the aimed pitch
 
   // Water surface
   surfaceDepth: 0.0,     // how far below the wave the dolphin rides when swimming at the surface
@@ -39,6 +44,7 @@ export const CAMERA = {
   distanceSpeed: 0.09,   // extra distance per m/s of speed
   height: 1.9,
   posResponse: 6,
+  aimResponse: 11,       // mouse steering: the camera swings round with the mouse much faster
   lookResponse: 9,
   airYResponse: 2.6,     // vertical lag while airborne (makes jumps feel bigger)
   fov: 62,

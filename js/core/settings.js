@@ -9,7 +9,7 @@ function defaultScheme() {
   return coarse ? 'touch' : 'kbm';
 }
 
-const DEFAULTS = { scheme: null, invertY: false, mouseSens: 1, firstRun: true };
+const DEFAULTS = { scheme: null, invertY: false, mouseSens: 1, seenVersion: null };
 
 export function loadSettings() {
   let saved = {};

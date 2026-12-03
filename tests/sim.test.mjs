@@ -137,3 +137,52 @@ test('dolphin model: finite, low-poly budget, faces point outwards', async () =>
   }
   assert.equal(out, total, `outward faces ${out}/${total}`);
 });
+
+// ---------- mouse & keyboard "aim" mode ----------
+const aimInput = (over = {}) => ({ x: 0, y: 0, boost: false, jump: false, aim: { yaw: Math.PI, pitch: 0 }, throttle: 0, ...over });
+
+test('mouse aim: the dolphin turns to face the aimed direction', () => {
+  const c = new DolphinController();
+  const aim = { yaw: Math.PI / 2, pitch: -0.4 };
+  run(c, 2, () => aimInput({ aim, throttle: 1 }));
+  assert.ok(Math.abs(Math.atan2(Math.sin(c.yaw - aim.yaw), Math.cos(c.yaw - aim.yaw))) < 0.05, `yaw ${c.yaw}`);
+  assert.ok(Math.abs(c.pitch - aim.pitch) < 0.1, `pitch ${c.pitch}`);
+});
+
+test('W/S: forward at cruise speed, drift with no key, backwards with S', () => {
+  const c = new DolphinController();
+  run(c, 3, () => aimInput({ throttle: 1 }));
+  assert.ok(Math.abs(c.speed - DOLPHIN.cruiseSpeed) < 0.6, `forward ${c.speed}`);
+  run(c, 5, () => aimInput({ throttle: 0 }));
+  assert.ok(c.speed < DOLPHIN.idleSpeed + 0.6, `drift ${c.speed}`);
+  const z0 = c.pos.z;
+  run(c, 3, () => aimInput({ throttle: -1 }));
+  assert.ok(c.speed < 0 && c.pos.z > z0, `backwards: speed ${c.speed}, z ${z0} -> ${c.pos.z}`); // facing -z, so backwards is +z
+});
+
+test('A/D: swims sideways without turning', () => {
+  const c = new DolphinController();
+  const yaw0 = c.yaw, x0 = c.pos.x;
+  run(c, 2, () => aimInput({ x: 1, throttle: 0 }));   // D = right; facing -z, right is +x
+  assert.ok(c.pos.x > x0 + 4, `x ${x0} -> ${c.pos.x}`);
+  assert.ok(Math.abs(Math.atan2(Math.sin(c.yaw - yaw0), Math.cos(c.yaw - yaw0))) < 0.05, `heading unchanged (${yaw0} -> ${c.yaw})`);
+});
+
+test('mouse mode: shift boosts even without W, and jump still breaches', () => {
+  const c = new DolphinController();
+  run(c, 2, () => aimInput({ boost: true }));
+  assert.ok(c.speed > DOLPHIN.boostSpeed * 0.8, `boost ${c.speed}`);
+  let pressed = false;
+  const { events } = run(c, 4, () => { const j = !pressed; pressed = true; return aimInput({ jump: j, throttle: 1 }); });
+  assert.ok(events.some((e) => e.type === 'breach'), 'breached');
+});
+
+test('mouse mode fuzz: stays sane', () => {
+  const c = new DolphinController();
+  const r = rng(7);
+  let inp = aimInput();
+  run(c, 180, () => {
+    if (r() < 0.03) inp = aimInput({ aim: { yaw: r() * 6.28 - 3.14, pitch: r() * 2 - 1 }, x: Math.round(r() * 2 - 1), throttle: Math.round(r() * 2 - 1), boost: r() < 0.3 });
+    return { ...inp, jump: r() < 0.01 };
+  });
+});

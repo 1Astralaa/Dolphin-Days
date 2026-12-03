@@ -10,6 +10,7 @@ import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { loadSettings } from './core/settings.js';
 import { VERSION } from './version.js';
+import { GAME_VERSION } from './changelog.js';
 
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -91,16 +92,17 @@ function pause() {
   menu.show('pause');
 }
 function resume() { if (state === 'paused') enterPlay(); }
-function restart() { ctrl.reset(); follow.first = true; enterPlay(); }
+function restart() { ctrl.reset(); follow.first = true; input.resetAim(); enterPlay(); }
 
 const menu = new Menu($('menu'), { input, settings, onPlay: start, onResume: resume, onRestart: restart });
-$('version').textContent = VERSION === 'dev' ? '' : `v${VERSION}`;
+$('version').textContent = `v${GAME_VERSION}` + (VERSION === 'dev' ? ' (dev)' : ` · build ${VERSION}`);
 $('menuBtn').addEventListener('click', pause);
 input.kbm.onLockChange = (locked) => {
   body.classList.toggle('locked', locked);
   if (!locked && state === 'playing' && input.scheme === 'kbm') pause(); // Esc releases the mouse -> menu
 };
 addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && menu.visible && $('menu').dataset.view === 'news') { menu.closeNews(); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (state === 'playing') pause();
     else if (state === 'paused' && performance.now() - pausedAt > 300) resume();
@@ -120,7 +122,7 @@ function frame(now) {
   else if (state === 'playing' && input.gamepad.pressed('START')) pause();
 
   const playing = state === 'playing';
-  const inp = playing ? input.update(dt) : idleInput;
+  const inp = playing ? input.update(dt, ctrl) : idleInput;
   const events = debug.paused || state === 'paused' ? [] : ctrl.update(dt, inp, time);
   for (const e of events) {
     if (e.type === 'breach') { fx.splash(e.x, e.z, e.power * 0.6, time); input.rumble(e.power * 0.3); }
@@ -129,12 +131,8 @@ function frame(now) {
   }
   hud.onEvents(events);
 
-  if (playing && input.scheme === 'kbm') {
-    $('reticleDot').style.transform = `translate(${input.kbm.mx * 54}px, ${-input.kbm.my * 54}px)`;
-  }
-
   dolphin.sync(ctrl);
-  if (!debug.freeCam) follow.update(dt, ctrl, time);
+  if (!debug.freeCam) follow.update(dt, ctrl, time, playing || state === 'paused' ? input.out.aim : null);
   world.update(dt, time, camera, ctrl.pos);
   fx.update(dt, time, ctrl);
   hud.update(dt, ctrl, perf.fps);

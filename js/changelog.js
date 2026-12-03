@@ -1,0 +1,40 @@
+// Update history shown in the menu ("What's new"). Newest first.
+// For each update, add an entry at the TOP; its version becomes the game version shown in the menu,
+// and players see a "NEW" badge until they open the list.
+export const CHANGELOG = [
+  {
+    version: '0.3.0',
+    date: '2026-12-03',
+    title: 'Mouse steering',
+    changes: [
+      'Mouse & Keyboard now moves with W A S D and steers with the mouse',
+      'W / S swim forward and backward, A / D swim sideways (and spin in the air)',
+      'The camera follows the mouse, so you look where you are going',
+      'New "What\'s new" list in the start and pause menus',
+    ],
+  },
+  {
+    version: '0.2.0',
+    date: '2026-12-03',
+    title: 'Choose your controls',
+    changes: [
+      'Pick Mouse & Keyboard, Controller or Touch screen on the start screen',
+      'Change controls any time from the new pause menu',
+      'Controller support with menu navigation and rumble',
+      'Options: invert up/down and mouse sensitivity (remembered between visits)',
+      'The game is now playable in the browser on GitHub Pages',
+    ],
+  },
+  {
+    version: '0.1.0',
+    date: '2026-12-03',
+    title: 'First playable prototype',
+    changes: [
+      'Swim, turn, boost, dive and leap as a low-poly dolphin',
+      'Tropical island, coral reef, fish and underwater light',
+      'Splashes, bubbles and spins in the air',
+    ],
+  },
+];
+
+export const GAME_VERSION = CHANGELOG[0].version;

@@ -1,13 +1,15 @@
 // Title screen + pause menu (one panel, two modes). Holds the control-scheme picker and options.
 // Works with mouse, touch and controller (D-pad / stick to move, A to choose, B / Start to go back).
 import { saveSettings } from '../core/settings.js';
+import { CHANGELOG, GAME_VERSION } from '../changelog.js';
 
 const HELP = {
   kbm: [
-    ['Mouse', 'steer'],
-    ['W A S D / arrows', 'steer too'],
-    ['Left click / Shift', 'boost'],
-    ['Right click / Space', 'jump'],
+    ['Mouse', 'steer (click the game first)'],
+    ['W / S', 'swim forward / backward'],
+    ['A / D', 'swim sideways · spin in the air'],
+    ['Shift / left click', 'boost'],
+    ['Space / right click', 'jump'],
     ['Esc', 'menu'],
   ],
   gamepad: [
@@ -46,6 +48,9 @@ export class Menu {
     this.invertBtn.addEventListener('click', () => { settings.invertY = !settings.invertY; this.save(); this.render(); });
     this.q('#sensDown').addEventListener('click', () => this.changeSens(-0.25));
     this.q('#sensUp').addEventListener('click', () => this.changeSens(0.25));
+    this.q('#newsBtn').addEventListener('click', () => this.openNews());
+    this.q('#newsBack').addEventListener('click', () => this.closeNews());
+    this.buildNews();
     this.render();
   }
 
@@ -54,13 +59,47 @@ export class Menu {
   show(mode) {
     this.mode = mode;
     this.root.dataset.mode = mode;
+    this.root.dataset.view = 'main';
     this.root.classList.remove('hidden');
     this.render();
     if (this.input.gamepad.connected) this.focus(this.primaryButton());
   }
   hide() { this.root.classList.add('hidden'); this.clearFocus(); }
 
-  primaryButton() { return this.q(this.mode === 'title' ? '#playBtn' : '#resumeBtn'); }
+  primaryButton() {
+    if (this.root.dataset.view === 'news') return this.q('#newsBack');
+    return this.q(this.mode === 'title' ? '#playBtn' : '#resumeBtn');
+  }
+
+  // ---------- "What's new" (changelog) ----------
+  buildNews() {
+    const list = this.q('#newsList');
+    list.textContent = '';
+    for (const e of CHANGELOG) {
+      const div = document.createElement('div'); div.className = 'entry';
+      const h = document.createElement('h3');
+      const v = document.createElement('span'); v.className = 'ver'; v.textContent = `v${e.version}`;
+      h.append(v, e.title);
+      const d = document.createElement('div'); d.className = 'date';
+      d.textContent = new Date(`${e.date}T12:00:00Z`).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+      const ul = document.createElement('ul');
+      for (const c of e.changes) { const li = document.createElement('li'); li.textContent = c; ul.append(li); }
+      div.append(h, d, ul);
+      list.append(div);
+    }
+  }
+  openNews() {
+    this.root.dataset.view = 'news';
+    this.q('#newsList').scrollTop = 0;
+    if (this.settings.seenVersion !== GAME_VERSION) { this.settings.seenVersion = GAME_VERSION; this.save(); }
+    this.render();
+    if (this.input.gamepad.connected) this.focus(this.q('#newsBack'));
+  }
+  closeNews() {
+    this.root.dataset.view = 'main';
+    this.render();
+    if (this.input.gamepad.connected) this.focus(this.q('#newsBtn'));
+  }
 
   chooseScheme(s) {
     this.settings.scheme = s;
@@ -87,6 +126,7 @@ export class Menu {
     this.invertBtn.textContent = s.invertY ? 'On' : 'Off';
     this.invertBtn.classList.toggle('on', s.invertY);
     this.sensVal.textContent = `${s.mouseSens.toFixed(2).replace(/0$/, '')}x`;
+    this.q('#newsBadge').classList.toggle('hidden', s.seenVersion === GAME_VERSION);
     this.renderPadStatus();
   }
 
@@ -124,6 +164,7 @@ export class Menu {
     const list = this.focusables();
     let cur = list.indexOf(this.root.querySelector('.pad-focus'));
     for (const ev of events) {
+      if (this.root.dataset.view === 'news' && (ev === 'back' || ev === 'start')) { this.closeNews(); return; }
       if (ev === 'start') { this.mode === 'title' ? this.cb.onPlay() : this.cb.onResume(); return; }
       if (ev === 'back' && this.mode === 'pause') { this.cb.onResume(); return; }
       if (ev === 'select') {
@@ -134,6 +175,10 @@ export class Menu {
         continue;
       }
       if (cur < 0) { this.focus(this.primaryButton()); cur = list.indexOf(this.primaryButton()); continue; }
+      if (this.root.dataset.view === 'news' && (ev === 'up' || ev === 'down')) {
+        this.q('#newsList').scrollBy({ top: ev === 'up' ? -120 : 120, behavior: 'smooth' });
+        continue;
+      }
       const step = ev === 'up' || ev === 'left' ? -1 : 1;
       cur = (cur + step + list.length) % list.length;
       this.focus(list[cur]);

@@ -34,7 +34,7 @@ export class Hud {
   update(dt, d, fps) {
     const text = d.mode === 'air' ? `Air ${Math.max(0, d.pos.y).toFixed(1)} m` : d.depth > 0.6 ? `Depth ${d.depth.toFixed(1)} m` : 'Surface';
     if (text !== this.lastText) { this.depth.textContent = text; this.lastText = text; }
-    this.speed.style.width = `${Math.min(100, d.speed / 20 * 100)}%`;
+    this.speed.style.width = `${Math.min(100, Math.abs(d.speed) / 20 * 100)}%`;
     if (this.toastTimer > 0) { this.toastTimer -= dt; if (this.toastTimer <= 0) this.toast.classList.remove('show'); }
     if (fps !== undefined) this.fps.textContent = `${fps} fps`;
   }

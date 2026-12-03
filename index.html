@@ -28,15 +28,13 @@
     <div class="bar"><div id="hudSpeed"></div></div>
   </div>
   <div id="toast"></div>
-  <!-- mouse steering reticle (mouse & keyboard) -->
-  <div id="reticle"><div id="reticleDot"></div></div>
   <div id="lockHint">Click to steer with the mouse</div>
   <button id="menuBtn" title="Menu" aria-label="Menu">☰</button>
   <div id="fps"></div>
 </div>
 
-<div id="menu" data-mode="title">
-  <div class="card">
+<div id="menu" data-mode="title" data-view="main">
+  <div class="card view-main">
     <h1 class="logo">Dolphin <span>Days</span></h1>
     <p class="tag only-title">Swim, dive and leap through a tropical ocean.</p>
     <h2 class="only-pause">Paused</h2>
@@ -72,7 +70,17 @@
         </div>
       </div>
     </div>
+    <div class="links">
+      <button id="newsBtn" class="small">What's new <span id="newsBadge" class="badge">NEW</span></button>
+    </div>
     <div id="version"></div>
+  </div>
+
+  <!-- changelog ("What's new") -->
+  <div class="card view-news">
+    <h2 class="news-title">What's new</h2>
+    <div id="newsList"></div>
+    <div class="actions"><button id="newsBack" class="primary">Back</button></div>
   </div>
 </div>
 

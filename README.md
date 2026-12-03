@@ -30,18 +30,45 @@ Then open http://localhost:8000. To try it on a phone, open `http://<your-comput
 
 Pick a control scheme on the title screen. You can change it at any time in the pause menu, and the choice is remembered.
 
-| Action | Mouse & Keyboard | Controller | Touch screen |
-|---|---|---|---|
-| Steer (left/right, up/down) | Move the mouse, or W A S D / arrows | Left stick or D-pad | Drag your left thumb anywhere on the left side |
-| Boost | Left click or Shift | RT, RB or X | Hold **Boost** |
-| Jump (near the surface) | Right click or Space | A | **Jump** |
-| Spin | Steer while in the air | Steer while in the air | Steer while in the air |
-| Menu / pause | Esc | Start (B closes it) | ☰ button |
+**Mouse & Keyboard** works like a third-person game: the mouse steers, the keys move.
 
-- **Mouse:** click the game once to capture the mouse. Moving it pushes a "virtual stick", shown by the on-screen ring, which eases back to the centre when you stop. Esc releases the mouse and opens the menu.
+| Action | Mouse & Keyboard |
+|---|---|
+| Steer (turn, swim up / dive) | Move the mouse |
+| Swim forward / backward | W / S (or ↑ / ↓) |
+| Swim sideways | A / D (or ← / →) |
+| Boost | Shift or left click |
+| Jump (near the surface) | Space or right click |
+| Spin in the air | A / D while airborne |
+| Menu / pause | Esc |
+
+Click the game once to capture the mouse; Esc releases it and opens the menu. The camera swings round with the mouse and the dolphin turns to follow, so you swim where you look. With no key held, the dolphin drifts gently.
+
+**Controller** and **Touch screen** steer with a stick, and the dolphin swims forward on its own:
+
+| Action | Controller | Touch screen |
+|---|---|---|
+| Steer (left/right, up/down) | Left stick or D-pad | Drag your left thumb anywhere on the left side |
+| Boost | RT, RB or X | Hold **Boost** |
+| Jump (near the surface) | A | **Jump** |
+| Spin | Steer while in the air | Steer while in the air |
+| Menu / pause | Start (B closes it) | ☰ button |
+
 - **Controller:** any standard pad (Xbox, PlayStation, Switch Pro and most USB or Bluetooth pads). Press any button on it in the menu and the Controller scheme is selected automatically. The menus work with the D-pad and A. Splashes rumble on pads that support it.
-- **Options:** *Invert up/down* for every scheme, and *Mouse sensitivity* for mouse & keyboard.
+- **Options:** *Invert up/down* for every scheme, and *Mouse sensitivity* for Mouse & Keyboard.
 - The game pauses itself when you switch tabs or apps.
+
+## What's new (changelog)
+
+Both the start screen and the pause menu have a **What's new** button listing every update. A **NEW** badge shows until the player opens it.
+
+To record an update, add an entry at the top of `js/changelog.js`:
+
+```js
+{ version: '0.4.0', date: '2026-12-10', title: 'Short headline', changes: ['First change', 'Second change'] },
+```
+
+Its version becomes the game version shown at the bottom of the menu.
 
 ## Project layout
 
@@ -52,6 +79,7 @@ lib/                 vendored three.js r160 (MIT): the only dependency
 js/
   main.js            bootstrap, game states (title / playing / paused), main loop, adaptive resolution
   config.js          ALL gameplay tuning (speeds, turning, jump, camera)
+  changelog.js       update history for the "What's new" screen (newest first)
   version.js         'dev' locally; replaced with a build number when published
   core/
     utils.js         math, seeded random, noise (no three.js, so it runs in Node)
@@ -60,7 +88,7 @@ js/
     followCamera.js  smooth third-person chase camera
   input/
     input.js         picks the active scheme; every scheme outputs {x, y, boost, jump}
-    keyboardMouse.js pointer-locked mouse steering + keyboard
+    keyboardMouse.js mouse aims (pointer lock), W A S D move
     gamepad.js       Gamepad API: steering, buttons, menu navigation, rumble
     touch.js         floating joystick + Boost / Jump buttons
   dolphin/

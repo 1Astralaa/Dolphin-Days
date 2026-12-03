@@ -1,16 +1,19 @@
-// Mouse & keyboard. The mouse (captured with pointer lock) moves a virtual stick that eases back to
-// centre when you stop moving it; an on-screen reticle shows where it is. WASD / arrows also steer.
-// Left click / Shift = boost, right click / Space = jump.
-import { clamp } from '../core/utils.js';
+// Mouse & keyboard, third-person "mouse-look" style:
+//  - the mouse (captured with pointer lock) aims: left/right turns, up/down tilts the nose
+//  - W / S swim forward / backward, A / D swim sideways (and spin in the air)
+//  - Shift or left click = boost, Space or right click = jump
+// Output adds { aim: { yaw, pitch }, throttle } to the shared input format; the dolphin turns
+// towards the aimed direction and the camera follows the aim, so the view answers the mouse instantly.
+import { clamp, wrapAngle, damp } from '../core/utils.js';
+import { DOLPHIN } from '../config.js';
 
 export const KEYS = {
-  left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
-  up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
-  boost: ['ShiftLeft', 'ShiftRight', 'KeyK'], jump: ['Space', 'KeyJ'],
+  forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'],
+  left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
+  boost: ['ShiftLeft', 'ShiftRight'], jump: ['Space'],
 };
-const RAMP = 7;            // keyboard axes ease in/out (per second)
-const MOUSE_SCALE = 0.0045; // stick travel per pixel of mouse movement (x sensitivity)
-const RECENTRE_DELAY = 0.18, RECENTRE_RATE = 2.2;
+const RAMP = 8;             // keys ease in/out (per second)
+const LOOK_SCALE = 0.0026;  // radians of aim per pixel of mouse movement (x sensitivity)
 
 export class KeyboardMouse {
   constructor(canvas, settings) {
@@ -18,12 +21,13 @@ export class KeyboardMouse {
     this.settings = settings;
     this.enabled = false;
     this.keys = new Set();
-    this.kx = 0; this.ky = 0;
-    this.mx = 0; this.my = 0; this.idle = 0;
+    this.kx = 0; this.kt = 0;
+    this.aim = { yaw: 0, pitch: 0 };
+    this.aimReady = false;      // aim is synced to the dolphin on first use
     this.mouseBoost = false;
     this.jumpQueued = false;
     this.locked = false;
-    this.onLockChange = null; // (locked) => void, set by the Input manager
+    this.onLockChange = null;   // (locked) => void, set by the Input manager
 
     addEventListener('keydown', (e) => {
       if (!this.enabled) return;
@@ -38,10 +42,10 @@ export class KeyboardMouse {
       if (!this.enabled || !this.locked) return;
       // browsers also send zero-movement mousemoves when the page changes under the cursor: ignore them
       if (!e.movementX && !e.movementY) return;
-      const k = MOUSE_SCALE * this.settings.mouseSens;
-      this.mx = clamp(this.mx + e.movementX * k, -1, 1);
-      this.my = clamp(this.my - e.movementY * k, -1, 1);
-      this.idle = 0;
+      const k = LOOK_SCALE * this.settings.mouseSens;
+      const inv = this.settings.invertY ? -1 : 1;
+      this.aim.yaw = wrapAngle(this.aim.yaw - e.movementX * k);
+      this.aim.pitch = clamp(this.aim.pitch - e.movementY * k * inv, -DOLPHIN.pitchMax, DOLPHIN.pitchMax);
     });
     canvas.addEventListener('mousedown', (e) => {
       if (!this.enabled) return;
@@ -53,7 +57,7 @@ export class KeyboardMouse {
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
-      if (!this.locked) { this.mouseBoost = false; this.mx = this.my = 0; }
+      if (!this.locked) this.mouseBoost = false;
       if (was !== this.locked) this.onLockChange?.(this.locked);
     });
   }
@@ -69,25 +73,32 @@ export class KeyboardMouse {
 
   down(name) { return KEYS[name].some((k) => this.keys.has(k)); }
 
+  // Point the aim where the dolphin is facing (start, restart, scheme change).
+  syncAim(dolphin) { this.aim.yaw = dolphin.yaw; this.aim.pitch = dolphin.mode === 'swim' ? dolphin.pitch : 0; this.aimReady = true; }
+
   setEnabled(on) {
     this.enabled = on;
-    this.keys.clear(); this.kx = this.ky = this.mx = this.my = 0; this.mouseBoost = false; this.jumpQueued = false;
+    this.keys.clear(); this.kx = this.kt = 0; this.mouseBoost = false; this.jumpQueued = false;
+    this.aimReady = false;
     if (!on) this.unlock();
   }
 
-  read(dt, out) {
+  read(dt, out, dolphin) {
+    if (dolphin && !this.aimReady) this.syncAim(dolphin);
+    // when the shore or world edge turns the dolphin, let the aim follow so they don't fight
+    if (dolphin && dolphin.forced) this.aim.yaw = dolphin.yaw;
+    // after a jump, ease a steep aim back towards level so re-entry doesn't dive into the floor
+    if (dolphin && dolphin.mode === 'air') this.aim.pitch = damp(this.aim.pitch, 0, 1.5, dt);
+
     const tx = (this.down('right') ? 1 : 0) - (this.down('left') ? 1 : 0);
-    const ty = (this.down('up') ? 1 : 0) - (this.down('down') ? 1 : 0);
+    const tt = (this.down('forward') ? 1 : 0) - (this.down('back') ? 1 : 0);
     const k = Math.min(1, RAMP * dt);
-    this.kx += (tx - this.kx) * k; this.ky += (ty - this.ky) * k;
-    // mouse stick eases back to centre once the mouse stops moving
-    this.idle += dt;
-    if (this.idle > RECENTRE_DELAY) {
-      const f = Math.exp(-RECENTRE_RATE * dt);
-      this.mx *= f; this.my *= f;
-    }
-    out.x = clamp(this.kx + this.mx, -1, 1);
-    out.y = clamp(this.ky + this.my, -1, 1);
+    this.kx += (tx - this.kx) * k; this.kt += (tt - this.kt) * k;
+
+    out.x = clamp(this.kx, -1, 1);
+    out.y = 0;
+    out.throttle = clamp(this.kt, -1, 1);
+    out.aim = this.aim;
     out.boost = this.down('boost') || this.mouseBoost;
     out.jump = this.jumpQueued;
     this.jumpQueued = false;

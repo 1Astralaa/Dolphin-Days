@@ -54,29 +54,61 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   check(await dd(page, () => window.__dd.settings.scheme) === 'kbm', 'desktop defaults to Mouse & Keyboard');
   check(await dd(page, () => !!document.querySelector('[data-scheme="kbm"].on')), 'title screen shows the selected scheme');
 
+  // "What's new" changelog
+  check(await page.isVisible('#newsBadge'), 'NEW badge shows on the What\'s new button');
+  check((await page.textContent('#version')).startsWith('v0.'), `menu shows the game version (${await page.textContent('#version')})`);
+  await page.click('#newsBtn');
+  await wait(300);
+  const entries = await page.locator('#newsList .entry').count();
+  check(entries >= 3 && await page.isVisible('#newsBack') && !(await page.isVisible('#playBtn')), `changelog opens with ${entries} updates`);
+  await shot('01b-whats-new');
+  await page.click('#newsBack');
+  check(await page.isVisible('#playBtn') && !(await page.isVisible('#newsBadge')), 'Back returns to the menu and the NEW badge is cleared');
+
   await page.click('#playBtn');
   await wait(2000);
   check(await dd(page, () => window.__dd.state) === 'playing', 'Play starts the game');
   await shot('02-swim-underwater');
 
-  // mouse steering: simulate captured-mouse movement to the right (pointer lock can't engage headless)
-  const mouseX = await dd(page, async () => {
-    const k = window.__dd.input.kbm; k.locked = true; document.body.classList.add('locked');
-    for (let i = 0; i < 4; i++) document.dispatchEvent(new MouseEvent('mousemove', { movementX: 30, movementY: -10 }));
-    await new Promise((r) => setTimeout(r, 120));
-    return { x: window.__dd.input.out.x, y: window.__dd.input.out.y };
+  // mouse steering: simulate captured-mouse movement (pointer lock can't engage headless)
+  const look = await dd(page, async () => {
+    const d = window.__dd, k = d.input.kbm; k.locked = true; document.body.classList.add('locked');
+    const yaw0 = k.aim.yaw;
+    for (let i = 0; i < 4; i++) document.dispatchEvent(new MouseEvent('mousemove', { movementX: 50, movementY: 0 }));
+    const aimTurn = Math.atan2(Math.sin(yaw0 - k.aim.yaw), Math.cos(yaw0 - k.aim.yaw));
+    await new Promise((r) => setTimeout(r, 1500));
+    const err = Math.atan2(Math.sin(d.ctrl.yaw - k.aim.yaw), Math.cos(d.ctrl.yaw - k.aim.yaw));
+    return { aimTurn, err };
   });
-  check(mouseX.x > 0.2 && mouseX.y > 0.05, `mouse movement steers (x=${mouseX.x.toFixed(2)}, y=${mouseX.y.toFixed(2)})`);
-  await shot('03-mouse-reticle');
-  const recentred = await dd(page, async () => { await new Promise((r) => setTimeout(r, 1500)); return Math.abs(window.__dd.input.kbm.mx); });
-  check(recentred < 0.2, `mouse stick eases back to centre (${recentred.toFixed(2)})`);
-  await dd(page, () => { window.__dd.input.kbm.locked = false; document.body.classList.remove('locked'); });
+  check(look.aimTurn > 0.4, `moving the mouse right aims right (${look.aimTurn.toFixed(2)} rad)`);
+  check(Math.abs(look.err) < 0.1, `the dolphin turns to face the mouse aim (off by ${look.err.toFixed(2)})`);
 
-  // rise to the surface and ride it
+  // W swims forward, releasing drifts to a stop (poll: headless frame rates vary a lot)
+  const until = (fn, ms) => page.waitForFunction(fn, null, { timeout: ms, polling: 100 }).then(() => true, () => false);
   await page.keyboard.down('KeyW');
-  for (let i = 0; i < 60; i++) { await wait(80); if (await dd(page, () => window.__dd.ctrl.atSurface)) break; }
+  const fwdOk = await until(() => window.__dd.ctrl.speed > 5, 8000);
+  const fwd = await dd(page, () => window.__dd.ctrl.speed);
   await page.keyboard.up('KeyW');
-  check(await dd(page, () => window.__dd.ctrl.atSurface), 'keyboard W swims up to the surface');
+  const driftOk = await until(() => window.__dd.ctrl.speed < 2.5, 10000);
+  const drift = await dd(page, () => window.__dd.ctrl.speed);
+  check(fwdOk && driftOk, `W swims forward (${fwd.toFixed(1)} m/s), releasing slows down (${drift.toFixed(1)} m/s)`);
+  // D swims sideways
+  await dd(page, () => { const c = window.__dd.ctrl; window.__side = { x: c.pos.x, z: c.pos.z, yaw: c.yaw }; });
+  await page.keyboard.down('KeyD');
+  const sideFn = () => { const c = window.__dd.ctrl, o = window.__side; return (c.pos.x - o.x) * -Math.cos(o.yaw) + (c.pos.z - o.z) * Math.sin(o.yaw); };
+  await until(`(${sideFn})() > 1.5`, 8000);
+  const side = await dd(page, sideFn);
+  await page.keyboard.up('KeyD');
+  check(side > 1.5, `D swims sideways to the right (${side.toFixed(1)} m)`);
+  await shot('03-mouse-steering');
+
+  // aim up with the mouse and swim to the surface
+  await dd(page, () => { for (let i = 0; i < 5; i++) document.dispatchEvent(new MouseEvent('mousemove', { movementX: 0, movementY: -30 })); });
+  await page.keyboard.down('KeyW');
+  await until(() => window.__dd.ctrl.atSurface, 15000);
+  await dd(page, () => { const k = window.__dd.input.kbm; k.aim.pitch = 0; });
+  await page.keyboard.up('KeyW');
+  check(await dd(page, () => window.__dd.ctrl.atSurface), 'aiming up + W swims to the surface');
   await wait(1000);
   await shot('04-surface');
 
@@ -90,6 +122,7 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await wait(2500);
 
   // Esc opens the pause menu; change scheme there; resume
+  await dd(page, () => { window.__dd.input.kbm.locked = false; document.body.classList.remove('locked'); });
   await page.keyboard.press('Escape');
   await wait(400);
   check(await dd(page, () => window.__dd.state) === 'paused' && await page.isVisible('#resumeBtn'), 'Esc opens the pause menu');
@@ -98,6 +131,7 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await page.click('[data-scheme="gamepad"]');
   await wait(300);
   await shot('06-pause-menu-controller');
+  check(await page.isVisible('#newsBtn'), 'What\'s new is also in the pause menu');
   check(await dd(page, () => window.__dd.input.scheme === 'gamepad' && JSON.parse(localStorage.getItem('dolphin-days-settings-v1')).scheme === 'gamepad'), 'scheme can be changed in the pause menu and is saved');
   await page.click('[data-scheme="kbm"]');
   await page.click('#invertBtn');

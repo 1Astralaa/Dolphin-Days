@@ -57,7 +57,21 @@ body[data-scheme="gamepad"] #padStatus { display: block; }
 #menu button.small.on { border-color: #7ff6ea; }
 .only-kbm, .only-gamepad { display: none !important; }
 body[data-scheme="kbm"] .only-kbm { display: flex !important; }
-#version { margin-top: 10px; font-size: 11px; opacity: 0.45; }
+#version { margin-top: 8px; font-size: 11px; opacity: 0.5; }
+.links { margin-top: 12px; }
+.badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #ff7a8a; color: #fff; font-size: 10px; font-weight: 900; letter-spacing: 0.5px; vertical-align: 1px; }
+.badge.hidden { display: none; }
+
+/* changelog view */
+#menu[data-view="main"] .view-news, #menu[data-view="news"] .view-main { display: none; }
+.view-news .news-title { margin: 0 0 12px !important; }
+#newsList { text-align: left; max-height: min(60vh, 520px); overflow-y: auto; background: rgba(5, 40, 60, 0.45); border-radius: 18px; padding: 6px 16px; }
+.entry { padding: 12px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.entry:last-child { border-bottom: 0; }
+.entry h3 { margin: 0; font-size: 17px; }
+.entry h3 .ver { color: var(--sand); margin-right: 8px; }
+.entry .date { font-size: 12px; opacity: 0.6; margin-top: 2px; }
+.entry ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.55; font-size: 14px; }
 
 /* short landscape phones */
 @media (max-height: 460px) {
@@ -68,6 +82,8 @@ body[data-scheme="kbm"] .only-kbm { display: flex !important; }
   .schemes button { flex-direction: row; justify-content: center; padding: 6px !important; }
   .schemes svg { width: 34px; height: 22px; }
   .help { line-height: 1.45; font-size: 13px; }
+  .links { margin-top: 8px; }
+  #newsList { max-height: 58vh; }
 }
 
 /* ---------- HUD ---------- */
@@ -99,12 +115,9 @@ body[data-scheme="kbm"] .only-kbm { display: flex !important; }
   background: rgba(5, 40, 60, 0.45); font-size: 22px; color: #fff;
 }
 
-/* mouse steering reticle */
-#reticle, #lockHint { display: none; }
-body[data-scheme="kbm"].playing.locked #reticle { display: block; }
+/* mouse capture hint */
+#lockHint { display: none; }
 body[data-scheme="kbm"].playing:not(.locked) #lockHint { display: block; }
-#reticle { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.28); }
-#reticleDot { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 6px rgba(0, 0, 0, 0.35); }
 #lockHint { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); background: rgba(5, 40, 60, 0.55); padding: 8px 16px; border-radius: 999px; font-weight: 700; }
 #fps { position: absolute; right: 70px; top: calc(22px + env(safe-area-inset-top)); font-size: 12px; opacity: 0.6; }
 
