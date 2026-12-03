@@ -1,5 +1,9 @@
 # Dolphin Days
 
+### 🐬 [Play Dolphin Days in your browser](https://astralareal.github.io/Dolphin-Days/)
+
+https://astralareal.github.io/Dolphin-Days/ · works on desktop and phones, nothing to install
+
 A colourful low-poly 3D game where you play a dolphin in a tropical ocean. You swim over a coral reef, ride the waves and leap out of the water beside a palm-covered island.
 
 This is the **first playable prototype**. It runs in any modern browser, on desktop and on phones.
