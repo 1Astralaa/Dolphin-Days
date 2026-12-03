@@ -4,7 +4,18 @@ A colourful low-poly 3D game where you play a dolphin in a tropical ocean. You s
 
 This is the **first playable prototype**. It runs in any modern browser, on desktop and on phones.
 
-## Run it
+## Play it in the browser (GitHub Pages)
+
+The repository publishes itself as a website with GitHub Pages.
+
+1. On GitHub, open the repository's **Settings → Pages**. Under **Build and deployment → Source**, choose **GitHub Actions**.
+2. Put the game on a branch called `main`, for example by merging this branch into `main`.
+
+Every push to `main` then runs the tests and publishes the game at `https://<your-username>.github.io/<repository-name>/`. You can also publish by hand: open the **Actions** tab, choose **Deploy to GitHub Pages**, then **Run workflow**.
+
+The workflow is in `.github/workflows/pages.yml`. It copies the game files and stamps them with a version number (`tools/stamp.py`), so players' browsers always load the newest version instead of an old cached one. The version appears at the bottom of the menu.
+
+## Run it locally
 
 The game is plain HTML, CSS and JavaScript ES modules. There is no build step and nothing to install.
 ES modules must be served over HTTP, so double-clicking `index.html` will not work. Start any static server in the project folder:
@@ -13,21 +24,24 @@ ES modules must be served over HTTP, so double-clicking `index.html` will not wo
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000.
-
-To try it on your phone, open `http://<your-computer's-IP>:8000` while the phone is on the same Wi-Fi.
+Then open http://localhost:8000. To try it on a phone, open `http://<your-computer's-IP>:8000` while the phone is on the same Wi-Fi.
 
 ## Controls
 
-| Action | Keyboard | Touch |
-|---|---|---|
-| Steer left / right | A / D or ← / → | Drag the left thumb anywhere on the left half of the screen |
-| Swim up / dive | W / S or ↑ / ↓ | Drag up / down |
-| Boost (accelerate) | Shift (or K) | Hold **Boost** |
-| Jump | Space (or J) | **Jump**, when within about 7 m of the surface |
-| Spin | Steer while in the air | Steer while in the air |
+Pick a control scheme on the title screen. You can change it at any time in the pause menu, and the choice is remembered.
 
-Tips: swim upwards fast (boost and push up) to leap from deep water. At the surface the dolphin rides the waves.
+| Action | Mouse & Keyboard | Controller | Touch screen |
+|---|---|---|---|
+| Steer (left/right, up/down) | Move the mouse, or W A S D / arrows | Left stick or D-pad | Drag your left thumb anywhere on the left side |
+| Boost | Left click or Shift | RT, RB or X | Hold **Boost** |
+| Jump (near the surface) | Right click or Space | A | **Jump** |
+| Spin | Steer while in the air | Steer while in the air | Steer while in the air |
+| Menu / pause | Esc | Start (B closes it) | ☰ button |
+
+- **Mouse:** click the game once to capture the mouse. Moving it pushes a "virtual stick", shown by the on-screen ring, which eases back to the centre when you stop. Esc releases the mouse and opens the menu.
+- **Controller:** any standard pad (Xbox, PlayStation, Switch Pro and most USB or Bluetooth pads). Press any button on it in the menu and the Controller scheme is selected automatically. The menus work with the D-pad and A. Splashes rumble on pads that support it.
+- **Options:** *Invert up/down* for every scheme, and *Mouse sensitivity* for mouse & keyboard.
+- The game pauses itself when you switch tabs or apps.
 
 ## Project layout
 
@@ -36,13 +50,19 @@ index.html           page, HUD, touch controls, title screen
 css/style.css        all UI styling
 lib/                 vendored three.js r160 (MIT): the only dependency
 js/
-  main.js            bootstrap, main loop, adaptive resolution
+  main.js            bootstrap, game states (title / playing / paused), main loop, adaptive resolution
   config.js          ALL gameplay tuning (speeds, turning, jump, camera)
+  version.js         'dev' locally; replaced with a build number when published
   core/
     utils.js         math, seeded random, noise (no three.js, so it runs in Node)
     geometry.js      procedural modelling: build parts, colour faces, merge into one mesh
-    input.js         keyboard + floating touch joystick + buttons -> {x, y, boost, jump}
+    settings.js      saved player settings (control scheme, invert, mouse sensitivity)
     followCamera.js  smooth third-person chase camera
+  input/
+    input.js         picks the active scheme; every scheme outputs {x, y, boost, jump}
+    keyboardMouse.js pointer-locked mouse steering + keyboard
+    gamepad.js       Gamepad API: steering, buttons, menu navigation, rumble
+    touch.js         floating joystick + Boost / Jump buttons
   dolphin/
     model.js         procedural low-poly dolphin + GPU swim animation (vertex shader)
     controller.js    movement: swim, turn, boost, dive, surface, breach, air, spins
@@ -58,9 +78,12 @@ js/
     world.js         puts the environment together
   fx/splash.js       spray, foam rings and bubbles (fixed-size pools)
   ui/hud.js          depth / speed readout and jump toasts
+  ui/menu.js         title screen + pause menu with the control-scheme picker
+tools/stamp.py       version-stamps a copy of the site for publishing (cache-busting)
+.github/workflows/   GitHub Pages publishing
 tests/
   sim.test.mjs       headless gameplay + model tests (Node)
-  smoke.mjs          browser test: loads the game, plays, checks for errors, takes screenshots
+  smoke.mjs          browser test: plays with each control scheme (simulated controller too), checks for errors
 ```
 
 The approach follows the reference project [FPV-Drone](https://github.com/zZero111/FPV-Drone):
@@ -101,5 +124,5 @@ Every number that affects how the dolphin moves is in `js/config.js`, with comme
 - Sound: waves, splashes, dolphin clicks and music
 - Collectibles (rings, shells) and a simple goal loop
 - Sea life to interact with: turtles, rays, other dolphins
-- Settings: invert Y, control size and graphics quality
+- More settings: touch control size and graphics quality
 - Package for Google Play with [Capacitor](https://capacitorjs.com/docs/android): wrap the web app as an Android app, add an icon and splash screen, and lock to landscape
