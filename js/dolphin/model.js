@@ -168,8 +168,9 @@ export function createDolphin() {
     mesh,
     // Copy the controller's pose and animation values onto the mesh/shader.
     sync(state) {
-      mesh.position.set(state.pos.x, state.pos.y, state.pos.z);
-      mesh.rotation.set(-state.pitch, state.yaw, state.roll);
+      const L = state.look;
+      mesh.position.set(state.pos.x, state.pos.y + L.heave, state.pos.z);
+      mesh.rotation.set(-(state.pitch + L.pitch), state.yaw + L.yaw, state.roll + L.roll);
       uniforms.uPhase.value = state.anim.phase;
       uniforms.uAmp.value = state.anim.amp;
       uniforms.uTurn.value = state.anim.turn;

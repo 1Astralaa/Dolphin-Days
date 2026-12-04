@@ -56,6 +56,15 @@ export class WaterFX {
     if (power > 0.5) setTimeout(() => this.ring(x, z, 0.8 + power, y), 180);
   }
 
+  // the dolphin breathing out: a short misty spout from the blowhole
+  blow(x, y, z) {
+    for (let i = 0; i < 36; i++) {
+      this.drops.spawn(x + range(Math.random, -0.08, 0.08), y, z + range(Math.random, -0.08, 0.08),
+        range(Math.random, -0.5, 0.5), range(Math.random, 4.5, 7.5), range(Math.random, -0.5, 0.5),
+        range(Math.random, 0.5, 0.9), range(Math.random, 0.045, 0.095));
+    }
+  }
+
   ring(x, z, grow, y = 0) {
     const r = this.rings[this.ringNext]; this.ringNext = (this.ringNext + 1) % this.rings.length;
     r.position.set(x, y + 0.06, z);

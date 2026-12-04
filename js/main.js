@@ -136,6 +136,7 @@ function frame(now) {
   const events = debug.paused || state === 'paused' ? [] : ctrl.update(dt, inp, time);
   for (const e of events) {
     if (e.type === 'breach') { fx.splash(e.x, e.z, e.power * 0.6, time); input.rumble(e.power * 0.3); }
+    if (e.type === 'blow') fx.blow(e.x, e.y, e.z);
     if (e.type === 'splash') { fx.splash(e.x, e.z, e.power, time); fx.bubbleBurst(e.x, -1, e.z, 25); follow.addShake(e.power * 0.6); input.rumble(e.power * 0.8); }
     if (e.type === 'bump') { follow.addShake(0.5); input.rumble(0.6); }
   }

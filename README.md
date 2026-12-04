@@ -17,7 +17,7 @@ The repository publishes itself as a website with GitHub Pages.
 
 Every push to `main` then runs the tests and publishes the game at `https://<your-username>.github.io/<repository-name>/`. You can also publish by hand: open the **Actions** tab, choose **Deploy to GitHub Pages**, then **Run workflow**.
 
-The workflow is in `.github/workflows/pages.yml`. It copies the game files and stamps them with a version number (`tools/stamp.py`), so players' browsers always load the newest version instead of an old cached one. The version appears at the bottom of the menu.
+The workflow is in `.github/workflows/pages.yml`. It copies the game files and stamps them with a version number (`tools/stamp.py`), so players' browsers always load the newest version instead of an old cached one. It also writes `version.json`; on load, the page checks it (uncached) and reloads itself once if a newer build is live. The version appears at the bottom of the menu.
 
 ## Run it locally
 
@@ -152,6 +152,7 @@ Every number that affects how the dolphin moves is in `js/config.js`, with comme
 - `CAMERA.distance` and `CAMERA.height`: how the camera follows
 - `CAMERA.aimYawResponse` (mouse) and `CAMERA.yawResponse` (stick and touch): how fast the camera swings round
 - `DOLPHIN.aimTurnGain` and `DOLPHIN.moveAccel`: how eagerly the dolphin turns to the mouse and speeds up with W
+- `DOLPHIN.rollSpring` and `DOLPHIN.rollDamping`: how the dolphin leans into turns (lower damping = more sway). The rest of its body motion (tail rhythm, head nod, glide) is in `animate()` in `js/dolphin/controller.js`
 
 ## Next steps (ideas)
 

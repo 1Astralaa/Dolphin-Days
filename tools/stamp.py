@@ -34,5 +34,8 @@ html = root / 'index.html'
 s = html.read_text()
 s = re.sub(r'src="js/main\.js(\?v=\w+)?"', f'src="js/main.js?v={ver}"', s)
 s = re.sub(r'href="css/style\.css(\?v=\w+)?"', f'href="css/style.css?v={ver}"', s)
+s = re.sub(r'<meta name="dd-build" content="[^"]*">', f'<meta name="dd-build" content="{ver}">', s)
 html.write_text(s)
+# the page asks for this (uncached) on load to spot that a newer build is live
+(root / 'version.json').write_text(f'{{"build": "{ver}"}}\n')
 print(f'stamped version {ver} ({count} imports)')

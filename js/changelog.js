@@ -3,6 +3,20 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.5.0',
+    date: '2026-12-04',
+    title: 'A more lifelike dolphin',
+    changes: [
+      'The tail kicks hard to speed up, keeps a steady rhythm when cruising and glides when slowing down',
+      'Each tail stroke gently moves the whole body, and the head leads into turns',
+      'Leans into turns with a natural sway, and angles its body when swimming sideways',
+      'Drifts with lazy kicks and glides, and rocks with the waves at the surface',
+      'Breathes: a spout from the blowhole after a dive, and every so often at the surface',
+      'Fixed landing a jump in very shallow water',
+      'The game now loads the newest version straight after an update',
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-12-04',
     title: 'Smoother steering',

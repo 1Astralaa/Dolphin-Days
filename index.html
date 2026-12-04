@@ -8,7 +8,26 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231fb6c9'/%3E%3Cpath d='M12 38c8-14 26-18 38-8l4-6 1 9c-9 2-14 8-26 7l-5 6-1-7c-4 0-8 0-11-1z' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="dd-build" content="dev">
 <title>Dolphin Days</title>
+<script>
+// After an update, browsers can keep showing the old page for a few minutes (GitHub Pages lets
+// them cache it). Ask the server which build is live (never cached) and, if it's newer than this
+// page, load the fresh page instead. Only tries once per build, so it can never loop.
+(function () {
+  var here = document.querySelector('meta[name="dd-build"]').content;
+  var url = new URL(location.href);
+  if (url.searchParams.has('b')) { url.searchParams.delete('b'); history.replaceState(null, '', url); }
+  if (here === 'dev' || !window.fetch) return;
+  fetch('version.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (v) {
+    if (!v.build || v.build === here) return;
+    var key = 'dd-reloaded-' + v.build;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (e) { return; }
+    url.searchParams.set('b', v.build);
+    location.replace(url);
+  }).catch(function () {});
+})();
+</script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>

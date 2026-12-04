@@ -6,7 +6,7 @@
 // turns towards the aimed direction, W/S (throttle) move forward/back and x (A/D) swims sideways.
 // Frame: yaw 0 faces +Z; forward = (sin yaw cos pitch, sin pitch, cos yaw cos pitch).
 import { DOLPHIN as C, WORLD } from '../config.js';
-import { clamp, damp, dampAngle, lerp, wrapAngle, TAU } from '../core/utils.js';
+import { clamp, damp, dampAngle, lerp, wrapAngle, range, TAU } from '../core/utils.js';
 import { groundH, waveH } from '../world/heights.js';
 
 export class DolphinController {
@@ -24,7 +24,13 @@ export class DolphinController {
     this.boosting = false;
     this.leapTimer = 0;
     this.air = { time: 0, maxY: 0, spin: 0 };
-    this.anim = { phase: 0, amp: 0.08, turn: 0, arch: 0 };
+    this.anim = { phase: 0, amp: 0.08, turn: 0, arch: 0, demand: 0.5, kicking: true, bout: 1 };
+    // purely visual body motion on top of the steering (head nods, lead into turns, ...).
+    // The camera and physics ignore it, so it never affects control.
+    this.look = { yaw: 0, pitch: 0, roll: 0, heave: 0 };
+    this.rollVel = 0;
+    this.target = C.cruiseSpeed; this.strafe = 0; this.t = 0;
+    this.underTime = 0; this.breathTimer = 4;
     this.events = [];
     this.depth = 0;
     this.forced = false;   // true while the world (shore / boundary) is turning the dolphin
@@ -38,6 +44,7 @@ export class DolphinController {
 
   update(dt, input, t) {
     this.events.length = 0;
+    this.t = t;
     if (this.mode === 'swim') this.swim(dt, input, t); else this.fly(dt, input, t);
     this.depth = waveH(this.pos.x, this.pos.z, t) - this.pos.y;
     return this.events;
@@ -69,6 +76,8 @@ export class DolphinController {
       ? (target > this.speed ? C.moveAccel : C.moveDrag)      // W / S: quick, easy starts and stops
       : target > this.speed ? (this.boosting ? C.boostAccel : C.accel) : C.drag;
     this.speed = damp(this.speed, target, rate, dt);
+    this.target = target;
+    this.strafe = aiming ? input.x : 0;
     if (leaping) this.speed = Math.max(this.speed, lerp(C.cruiseSpeed, C.leapSpeed, 0.75));
 
     // steering: tighter turns when slow, wider when fast
@@ -94,8 +103,11 @@ export class DolphinController {
     const prevPitch = this.pitch;
     this.pitch = damp(this.pitch, pitchTarget, leaping ? 7 : aiming ? C.aimPitchResponse : C.pitchResponse, dt);
 
-    // bank into turns, settle any leftover spin from a jump
-    this.roll = dampAngle(this.roll, clamp(lean, -1, 1) * C.bankMax * (0.45 + 0.55 * fast), 5, dt);
+    // bank into turns (a soft spring: leans in, overshoots a touch and settles, like a real body),
+    // and settle any leftover spin from a jump
+    const rollTarget = clamp(lean, -1, 1) * C.bankMax * (0.45 + 0.55 * fast);
+    this.rollVel += (wrapAngle(rollTarget - this.roll) * C.rollSpring - this.rollVel * C.rollDamping) * dt;
+    this.roll = wrapAngle(this.roll + this.rollVel * dt);
 
     // move
     const f = this.forward();
@@ -161,11 +173,13 @@ export class DolphinController {
     }
 
     this.pos.x = nx; this.pos.y = Math.max(ny, floor); this.pos.z = nz;
+    this.breathe(dt, surfN);
     this.animate(dt, input, prevPitch);
   }
 
   launch(f) {
     this.mode = 'air';
+    this.underTime = 0; this.breathTimer = range(Math.random, 5, 9);
     this.vel.x = f.x * this.speed; this.vel.y = f.y * this.speed; this.vel.z = f.z * this.speed;
     this.spinVel = 0;
     this.air.time = 0; this.air.maxY = this.pos.y; this.air.spin = 0;
@@ -201,9 +215,12 @@ export class DolphinController {
     this.air.maxY = Math.max(this.air.maxY, this.pos.y);
 
     // landed on the beach? bounce back towards the sea
+    // (or in water too shallow to swim in: skid back off it the same way)
     const g = groundH(this.pos.x, this.pos.z);
-    if (g > -0.2 && this.pos.y < g + 0.35) {
-      this.pos.y = g + 0.35;
+    const surfHere = waveH(this.pos.x, this.pos.z, t);
+    const shallow = -(C.surfaceDepth + C.floorClearance + 0.5);
+    if ((g > -0.2 && this.pos.y < g + 0.35) || (g > shallow && this.pos.y < surfHere && v.y < 0)) {
+      this.pos.y = Math.max(g + 0.35, surfHere + 0.05);
       v.x *= -0.4; v.z *= -0.4; v.y = Math.max(Math.abs(v.y) * 0.3, 3);
       this.events.push({ type: 'bump' });
     }
@@ -220,7 +237,7 @@ export class DolphinController {
     this.speed = Math.max(C.cruiseSpeed, total * C.entrySpeedKeep);
     this.pitch = clamp(Math.atan2(v.y, Math.hypot(v.x, v.z)), -1.2, 0);
     const spins = Math.round(Math.abs(this.air.spin) / TAU);
-    this.roll = wrapAngle(this.roll);
+    this.roll = wrapAngle(this.roll); this.rollVel = 0;
     this.events.push({
       type: 'splash', x: this.pos.x, y: 0, z: this.pos.z,
       power: Math.min(1, Math.abs(v.y) / 14),
@@ -228,15 +245,77 @@ export class DolphinController {
     });
   }
 
+  // ---------------- breathing ----------------
+  // After a dive the dolphin blows a spout as it reaches the surface, and every so often while it
+  // rests there.
+  breathe(dt, surf) {
+    if (this.depth > 1.5) { this.underTime += dt; return; }
+    if (!this.atSurface) return;
+    this.breathTimer -= dt;
+    if (this.underTime > 2.5 || this.breathTimer <= 0) {
+      const f = this.forward();
+      this.events.push({ type: 'blow', x: this.pos.x + f.x * 0.45, y: surf + 0.15, z: this.pos.z + f.z * 0.45 });
+      this.breathTimer = range(Math.random, 6, 10);
+    }
+    this.underTime = 0;
+  }
+
   // ---------------- animation values for the model ----------------
+  // How the body moves, separate from where it's going: the tail works hard to speed up, keeps a
+  // steady rhythm at cruise and stops to glide when slowing; each stroke nods the head and lifts the
+  // body; the head leads into turns; when drifting it kicks lazily, glides, and sways.
   animate(dt, input, prevPitch) {
-    const a = this.anim;
+    const a = this.anim, L = this.look;
     const inAir = this.mode === 'air';
-    const effort = inAir ? 0.15 : 0.45 + 0.55 * clamp((this.speed - 3) / (C.boostSpeed - 3), 0, 1);
-    a.phase += dt * (inAir ? 2.5 : 3.2 + this.speed * 0.6);
-    a.amp = damp(a.amp, inAir ? 0.03 : 0.06 + 0.11 * effort, 4, dt);
-    a.turn = damp(a.turn, inAir ? 0 : clamp(this.yawRate * 0.13, -0.35, 0.35), 6, dt);
+    const speed = Math.abs(this.speed);
+
+    let demand = 0, idle = 0;
+    if (!inAir) {
+      const hold = clamp(speed / C.boostSpeed, 0, 1);                          // effort to keep going
+      const push = clamp((Math.abs(this.target) - speed) / 4, -1, 1);          // speeding up / slowing
+      demand = clamp(0.2 + hold * 0.65 + push * 0.6 + Math.abs(this.strafe) * 0.25, 0, 1);
+      if (push < -0.15) demand *= 0.2;                                         // slowing down: glide
+      idle = clamp(1 - (speed - C.idleSpeed) / 2, 0, 1) * (Math.abs(this.target) <= C.idleSpeed + 0.01 ? 1 : 0);
+      if (idle > 0) {
+        // drifting: a few lazy kicks, then a glide
+        a.bout -= dt;
+        if (a.bout <= 0) { a.kicking = !a.kicking; a.bout = a.kicking ? range(Math.random, 0.8, 1.6) : range(Math.random, 1.4, 3.2); }
+        demand = lerp(demand, a.kicking ? 0.3 : 0.02, idle);
+      }
+    }
+    a.demand = damp(a.demand, demand, 3, dt);
+    const dm = a.demand;
+
+    a.phase += dt * (inAir ? 2 : 2.4 + dm * 9);
+    a.amp = damp(a.amp, inAir ? 0.025 : 0.02 + 0.15 * dm, 4, dt);
+    a.turn = damp(a.turn, inAir ? 0 : clamp(this.yawRate * 0.17 + this.strafe * 0.12, -0.45, 0.45), 6, dt);
     const pitchRate = (this.pitch - prevPitch) / Math.max(dt, 1e-4);
     a.arch = damp(a.arch, inAir ? -0.16 : clamp(-pitchRate * 0.08, -0.12, 0.12), 5, dt);
+
+    // whole-body motion
+    const stroke = Math.sin(a.phase + 0.5);                // tail down -> head up
+    let yawT = 0, pitchT = 0, rollT = 0, heaveT = 0;
+    if (!inAir) {
+      pitchT = stroke * a.amp * 0.35;
+      heaveT = stroke * a.amp * 0.14;
+      yawT = clamp(this.yawRate * 0.1, -0.22, 0.22) - this.strafe * 0.3; // head leads the turn / sideways swim
+      const t = this.t;
+      pitchT += idle * Math.sin(t * 0.45) * 0.05;          // drifting: slow, relaxed sway
+      rollT = idle * Math.sin(t * 0.6 + 1) * 0.07;
+      if (this.atSurface) {
+        // ride the swell: tilt with the slope of the waves
+        const f = this.forward(), x = this.pos.x, z = this.pos.z;
+        const along = waveH(x + f.x * 1.2, z + f.z * 1.2, t) - waveH(x - f.x * 1.2, z - f.z * 1.2, t);
+        const rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
+        const side = waveH(x + rx, z + rz, t) - waveH(x - rx, z - rz, t);
+        pitchT += Math.atan2(along, 2.4) * 0.8;
+        rollT += Math.atan2(side, 2) * 0.5;
+      }
+    }
+    const k = inAir ? 8 : 7;
+    L.yaw = damp(L.yaw, yawT, k, dt);
+    L.pitch = damp(L.pitch, pitchT, inAir ? 8 : 12, dt);
+    L.roll = damp(L.roll, rollT, k, dt);
+    L.heave = damp(L.heave, heaveT, 12, dt);
   }
 }

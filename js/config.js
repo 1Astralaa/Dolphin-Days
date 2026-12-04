@@ -19,7 +19,9 @@ export const DOLPHIN = {
   pitchResponse: 3.2,    // how quickly the nose follows the stick
   bankMax: 0.75,         // visual roll into turns (rad)
   aimTurnRate: 3.6,      // mouse steering: max turn speed towards the aimed direction (rad/s)
-  aimTurnGain: 5,        // mouse steering: turn speed per radian the dolphin is off the aim (smooth arrival)
+  aimTurnGain: 5,
+  rollSpring: 38,        // how the dolphin leans into turns: spring strength...
+  rollDamping: 8.6,      // ...and damping (lower = more overshoot / wobble)        // mouse steering: turn speed per radian the dolphin is off the aim (smooth arrival)
   moveAccel: 3.5,        // W / S / no key: how quickly speed changes (mouse & keyboard)
   moveDrag: 2.4,
   aimPitchResponse: 5,   // mouse steering: how quickly the nose follows the aimed pitch

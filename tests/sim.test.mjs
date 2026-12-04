@@ -186,3 +186,47 @@ test('mouse mode fuzz: stays sane', () => {
     return { ...inp, jump: r() < 0.01 };
   });
 });
+
+// ---------------- living body motion (visual only) ----------------
+const aimAt = (c, throttle, extra = {}) => ({ x: 0, y: 0, boost: false, jump: false, aim: { yaw: c.yaw, pitch: 0 }, throttle, ...extra });
+
+test('body motion: stays small, never steers, and the lean settles', () => {
+  const c = new DolphinController();
+  const r = rng(7);
+  let maxLook = 0;
+  run(c, 20, () => ({ x: r() * 2 - 1, y: r() * 2 - 1, boost: r() < 0.3, jump: r() < 0.02 }), 0, (cc) => {
+    for (const v of [cc.look.yaw, cc.look.pitch, cc.look.roll, cc.look.heave]) {
+      assert.ok(Number.isFinite(v)); maxLook = Math.max(maxLook, Math.abs(v));
+    }
+  });
+  assert.ok(maxLook < 0.5, `visual offsets too big (${maxLook.toFixed(2)})`);
+  // a hard turn then let go: the lean overshoots at most a little and settles to level
+  const d = new DolphinController();
+  run(d, 2, () => ({ x: 1, y: 0, boost: false, jump: false }));
+  let minRoll = 0;
+  run(d, 3, idle, 2, (cc) => { minRoll = Math.min(minRoll, cc.roll); });
+  assert.ok(Math.abs(d.roll) < 0.03, `lean did not settle (${d.roll.toFixed(3)})`);
+  assert.ok(minRoll > -0.2, `lean overshoots too much (${minRoll.toFixed(2)})`);
+});
+
+test('kick and glide: works hard to speed up, glides when slowing', () => {
+  const c = new DolphinController();
+  c.speed = 0;
+  run(c, 0.6, () => aimAt(c, 1));
+  const pushing = c.anim.demand;
+  run(c, 4, () => aimAt(c, 1), 0.6);
+  const cruising = c.anim.demand;
+  run(c, 0.6, () => aimAt(c, 0), 4.6);
+  const slowing = c.anim.demand;
+  assert.ok(pushing > cruising && cruising > slowing, `demand push ${pushing.toFixed(2)} cruise ${cruising.toFixed(2)} glide ${slowing.toFixed(2)}`);
+  assert.ok(slowing < 0.3, 'tail eases off while slowing down');
+});
+
+test('breathes: a spout after coming up from a dive', () => {
+  const c = new DolphinController();
+  // dive for a few seconds, then swim back up and ride the surface
+  const { t } = run(c, 3, () => ({ x: 0, y: -0.8, boost: false, jump: false }));
+  assert.ok(c.depth > 3, `should have dived (depth ${c.depth.toFixed(1)})`);
+  const { events } = run(c, 8, () => ({ x: 0, y: c.depth > 1 ? 0.35 : 0, boost: false, jump: false }), t);
+  assert.ok(events.some((e) => e.type === 'blow'), 'no breath after surfacing');
+});
