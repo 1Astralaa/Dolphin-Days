@@ -3,6 +3,20 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.9.0',
+    date: '2026-12-04',
+    title: 'A whole archipelago',
+    changes: [
+      'The map is now about three times wider, with seven new places to discover around Palm Island',
+      'Turtle Cove: a second island with a sheltered lagoon and a family of turtles',
+      'Lighthouse Rock, and Arch Rock (you can jump through the arch!)',
+      'Underwater: the deep Blue Hole, an Old Shipwreck, Sunken Ruins with a giant stone head, and a Kelp Forest',
+      'Collect 40 golden shells hidden around the map (some need a jump to reach)',
+      'New Map screen (press M, or Map in the pause menu) shows where you are and what you have found',
+      'Your discoveries and shells are saved',
+    ],
+  },
+  {
     version: '0.8.0',
     date: '2026-12-04',
     title: 'Challenges!',

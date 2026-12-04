@@ -38,7 +38,7 @@ export const DOLPHIN = {
 
   // World
   floorClearance: 0.6,   // keep this far above the sea floor
-  worldRadius: 330,      // soft boundary: the dolphin is turned back past this
+  worldRadius: 560,      // soft boundary: the dolphin is turned back past this
 };
 
 export const CAMERA = {

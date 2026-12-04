@@ -312,3 +312,6 @@ export function createReef() {
   group.add(fish.mesh);
   return { group, update: fish.update };
 }
+
+// the builders, for dressing the other places of the map (places.js)
+export const REEF_PARTS = { brain, staghorn, table, sponges, rock, starfish, tubes, urchin, clam, weed, kelp, grassTuft, fan, anemone };

@@ -170,3 +170,6 @@ export function createIsland() {
   group.add(vegMesh, propMesh);
   return group;
 }
+
+// the builders, for dressing the other islands (places.js)
+export const ISLAND_PARTS = { palm, bush, flowerBush, grass, hut };

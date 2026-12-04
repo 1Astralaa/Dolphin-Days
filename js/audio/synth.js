@@ -228,6 +228,8 @@ export function ui(ctx, out, t, kind) {
     case 'ring': note(ctx, out, t, 1046, 0.1, 0.2); note(ctx, out, t + 0.06, 1568, 0.1, 0.3); break;
     case 'finish': [784, 988, 1175, 1568].forEach((f, i) => note(ctx, out, t + i * 0.11, f, 0.12, i === 3 ? 0.8 : 0.3)); break;
     case 'lose': [659, 587, 523].forEach((f, i) => note(ctx, out, t + i * 0.16, f, 0.1, 0.35)); break;
+    case 'shell': [1568, 2093, 2637].forEach((f, i) => note(ctx, out, t + i * 0.05, f, 0.08, 0.25)); break;
+    case 'discover': [523, 659, 784, 1046, 1318].forEach((f, i) => note(ctx, out, t + i * 0.09, f, 0.1, i === 4 ? 0.9 : 0.3)); break;
     case 'trick': note(ctx, out, t, 1175, 0.08, 0.15); note(ctx, out, t + 0.05, 1760, 0.07, 0.2); break;
     default: note(ctx, out, t, 784, 0.11, 0.18); break;
   }

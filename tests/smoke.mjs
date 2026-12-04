@@ -164,6 +164,31 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await page.waitForFunction(() => window.__dd);
   check(await dd(page, () => window.__dd.settings.scheme) === 'kbm', 'saved scheme is remembered after reload');
 
+  // free swim map: places, golden shells, the map screen
+  await page.click('#playBtn'); await page.click('#freeBtn');
+  await wait(500);
+  check(/Golden shells 0 \/ 40/.test(await page.textContent('#hudShells')), 'free swim shows the golden shell count');
+  await dd(page, () => { const d = window.__dd, s = d.explore; void s; const p = { x: 240, z: 250 }; d.ctrl.pos.x = p.x; d.ctrl.pos.z = p.z; d.ctrl.pos.y = -6; d.follow.first = true; });
+  await wait(800);
+  check(await dd(page, () => window.__dd.explore.found.has('hole')), 'swimming to the Blue Hole discovers it');
+  await dd(page, async () => {
+    const { SHELLS } = await import('./js/modes/explore.js');
+    const d = window.__dd, s = SHELLS[16]; d.ctrl.pos.x = s.x; d.ctrl.pos.y = s.y; d.ctrl.pos.z = s.z; d.debug.paused = true;
+  });
+  await wait(500);
+  check(await dd(page, () => window.__dd.explore.shellCount === 1) && /1 \/ 40/.test(await page.textContent('#hudShells')), 'touching a golden shell collects it');
+  await dd(page, () => { window.__dd.debug.paused = false; });
+  await page.keyboard.press('KeyM');
+  await wait(400);
+  check(await page.isVisible('#mapCanvas') && /2 \/ 8 places found/.test(await page.textContent('#mapInfo')), `M opens the map (${await page.textContent('#mapInfo')})`);
+  await shot('20-map');
+  await page.click('#mapBack');
+  check(await page.isVisible('#resumeBtn'), 'Back from the map returns to the pause menu');
+  await page.click('#mainMenuBtn');
+  await page.reload();
+  await page.waitForFunction(() => window.__dd);
+  check(await dd(page, () => window.__dd.explore.shellCount === 1 && window.__dd.explore.found.has('hole')), 'found places and shells are saved');
+
   // dolphin close-ups (simulation frozen, camera placed by hand)
   await page.click('#playBtn'); await page.click('#freeBtn');
   const pose = (cam, look, phase) => dd(page, ([cam, look, phase]) => {
@@ -216,9 +241,11 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await wait(1500);
   check(await dd(page, () => window.__dd.ctrl.speed) > 12, 'right trigger boosts');
   await dd(page, () => { window.__pad.buttons[7].value = 0; window.__pad.buttons[7].pressed = false; });
+  // (boosting upwards may already have launched it: wait until it's back in the water)
+  await page.waitForFunction(() => window.__dd.ctrl.mode === 'swim' && window.__dd.ctrl.depth < 5, null, { timeout: 15000 }).catch(() => {});
   await press(0);
   let air = false;
-  for (let i = 0; i < 30 && !air; i++) { await wait(50); air = await dd(page, () => window.__dd.ctrl.mode === 'air'); }
+  for (let i = 0; i < 100 && !air; i++) { await wait(50); air = await dd(page, () => window.__dd.ctrl.mode === 'air'); }
   check(air, 'A jumps');
   await wait(2500);
   await press(9); // Start = menu

@@ -58,6 +58,7 @@
   <div class="panel">
     <div id="hudDepth">Surface</div>
     <div class="bar"><div id="hudSpeed"></div></div>
+    <div id="hudShells" class="hidden"></div>
   </div>
   <div id="toast"></div>
   <!-- challenge HUD -->
@@ -80,6 +81,7 @@
     <div class="actions">
       <button id="playBtn" class="primary only-title">Play</button>
       <button id="resumeBtn" class="primary only-pause">Resume</button>
+      <button id="mapBtn" class="only-pause">Map</button>
       <button id="restartBtn" class="only-pause">Restart</button>
       <button id="mainMenuBtn" class="only-pause">Main menu</button>
     </div>
@@ -151,6 +153,14 @@
       <button id="resListBtn">Challenges</button>
       <button id="resMenuBtn">Main menu</button>
     </div>
+  </div>
+
+  <!-- map -->
+  <div class="card view-map">
+    <h2 class="news-title">Map</h2>
+    <canvas id="mapCanvas"></canvas>
+    <div id="mapInfo"></div>
+    <div class="actions"><button id="mapBack" class="primary">Back</button></div>
   </div>
 
   <!-- changelog ("What's new") -->

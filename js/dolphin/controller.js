@@ -236,7 +236,9 @@ export class DolphinController {
     this.mode = 'swim';
     this.pos.x = p.x; this.pos.z = p.z;
     this.pos.y = Math.max(floor, Math.min(surf - 1.2, (surf + floor) / 2));
-    this.yaw = Math.atan2(p.x, p.z);              // away from the island (it sits at the centre)
+    // face downhill, towards deeper water (away from whichever island it was)
+    const gx = groundH(p.x + 3, p.z) - groundH(p.x - 3, p.z), gz = groundH(p.x, p.z + 3) - groundH(p.x, p.z - 3);
+    this.yaw = Math.hypot(gx, gz) > 1e-3 ? Math.atan2(-gx, -gz) : Math.atan2(p.x, p.z);
     this.pitch = 0; this.roll = 0; this.rollVel = 0; this.yawRate = 0; this.spinVel = 0;
     this.speed = C.cruiseSpeed * 0.6;
     this.vel.x = this.vel.y = this.vel.z = 0;

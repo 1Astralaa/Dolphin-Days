@@ -154,3 +154,50 @@ test('rival paths are smooth', () => {
   const p = buildPath([{ x: 0, y: -2, z: 120 }, { x: 30, y: -2, z: 110 }, { x: 50, y: -3, z: 90 }]);
   for (let i = 1; i < p.pts.length; i++) assert.ok(p.L[i] - p.L[i - 1] < 4, 'path step too long');
 });
+
+// ---------- the Free Swim map ----------
+import { SHELLS, Explore } from '../js/modes/explore.js';
+import { PLACES } from '../js/world/heights.js';
+
+test('every golden shell can be reached by the dolphin', () => {
+  assert.equal(SHELLS.length, 40);
+  for (const [i, s] of SHELLS.entries()) {
+    const g = groundH(s.x, s.z);
+    assert.ok(Math.hypot(s.x, s.z) < DOLPHIN.worldRadius - 20, `shell ${i} is outside the world`);
+    if (s.air) {
+      assert.ok(g < -4 && s.y > 1 && s.y < 4.2, `shell ${i}: air shells need deep water below and must be low enough to jump to`);
+    } else {
+      assert.ok(s.y < -0.8, `shell ${i} is out of the water (y ${s.y.toFixed(1)})`);
+      // the dolphin rides floorClearance above the floor and needs room to swim there
+      assert.ok(s.y - g > 0.6 && g < -1.8, `shell ${i}: too close to the floor or in water too shallow to swim (floor ${g.toFixed(1)}, y ${s.y.toFixed(1)})`);
+    }
+  }
+});
+
+test('places get discovered and shells collected once', () => {
+  const ex = new Explore({ found: [], shells: [] });
+  assert.equal(ex.placeCount, 1, 'Palm Island is known from the start');
+  const hole = PLACES.find((p) => p.id === 'hole');
+  let ev = ex.update({ x: hole.x, y: -10, z: hole.z });
+  assert.ok(ev.some((e) => e.type === 'discover' && e.place.id === 'hole'));
+  assert.ok(!ex.update({ x: hole.x, y: -10, z: hole.z }).length, 'only discovered once');
+  const s = SHELLS[3];
+  ev = ex.update({ x: s.x + 1, y: s.y, z: s.z });
+  assert.ok(ev.some((e) => e.type === 'shell' && e.i === 3));
+  assert.equal(ex.shellCount, 1);
+});
+
+test('the dolphin can swim to every place without getting stuck', () => {
+  // a straight-line autopilot from the start to each place, steering round islands it bumps into
+  for (const p of PLACES.filter((q) => q.id !== 'palm')) {
+    const c = new DolphinController();
+    let t = 0, reached = false;
+    while (t < 120 && !reached) {
+      t += DT;
+      const ev = c.update(DT, botInput(c, { x: p.x, y: -2, z: p.z }), t);
+      void ev;
+      reached = Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < p.r;
+    }
+    assert.ok(reached, `couldn't reach ${p.name} (got to ${c.pos.x.toFixed(0)}, ${c.pos.z.toFixed(0)})`);
+  }
+});

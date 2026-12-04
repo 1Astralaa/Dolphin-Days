@@ -15,6 +15,8 @@ import { Sound } from './audio/sound.js';
 import { waveH } from './world/heights.js';
 import { ChallengeRun, challengeById, loadProgress, saveResult } from './modes/challenges.js';
 import { ChallengeView } from './modes/challengeView.js';
+import { Explore, loadExplore, SHELLS } from './modes/explore.js';
+import { ShellsView } from './modes/exploreView.js';
 
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -73,6 +75,13 @@ const chalView = new ChallengeView(scene, {
   count: $('countdown'), tags: $('tags'), hint: $('jumpHint'),
 });
 let run = null, resultsTimer = 0;
+
+// ---------- free swim: places to discover, golden shells to collect ----------
+const explore = new Explore(loadExplore());
+const shells = new ShellsView(scene);
+shells.sync(explore);
+function updateShellHud() { $('hudShells').textContent = `Golden shells ${explore.shellCount} / ${SHELLS.length}`; }
+updateShellHud();
 
 // ---------- game state: 'title' -> 'playing' <-> 'paused'; challenges end in 'results' ----------
 let state = 'title', time = 0, last = performance.now(), pausedAt = 0;
@@ -166,7 +175,8 @@ function showResults() {
 }
 
 const menu = new Menu($('menu'), {
-  input, settings, sound, progress, onPlay: start, onResume: resume, onRestart: restart, onMainMenu: toMainMenu,
+  input, settings, sound, progress, onPlay: start,
+  mapInfo: () => ({ explore, pos: ctrl.pos, yaw: ctrl.yaw, shellTotal: SHELLS.length }), onResume: resume, onRestart: restart, onMainMenu: toMainMenu,
   onFreeSwim: startFree, onChallenge: startChallenge,
 });
 $('version').textContent = `v${GAME_VERSION}` + (VERSION === 'dev' ? ' (dev)' : ` · build ${VERSION}`);
@@ -177,6 +187,7 @@ input.kbm.onLockChange = (locked) => {
 };
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && menu.visible && $('menu').dataset.view !== 'main') { sound.ui('back'); menu.back(); return; }
+  if (e.code === 'KeyM' && state === 'playing') { pause(); menu.openMap(); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (state === 'playing') pause();
     else if (state === 'paused' && performance.now() - pausedAt > 300) resume();
@@ -231,6 +242,18 @@ function frame(now) {
     }
     if (run.state === 'done' && state === 'playing' && (resultsTimer -= dt) <= 0) showResults();
   }
+  // free swim: discoveries and shells
+  if (!run && playing) {
+    for (const e of explore.update(ctrl.pos)) {
+      if (e.type === 'discover') { hud.show(`Discovered: ${e.place.name}`, true); sound.ui('discover'); input.rumble(0.3); }
+      if (e.type === 'shell') {
+        shells.sync(explore); updateShellHud();
+        hud.show(`Golden shell ${e.count} / ${e.total}`, e.count % 10 === 0);
+        sound.ui('shell'); fx.bubbleBurst(e.x, Math.min(e.y, -0.3), e.z, 18); input.rumble(0.25);
+      }
+      if (e.type === 'allShells') hud.show('You found every golden shell!', true);
+    }
+  }
   // the usual jump / spin toasts (in Trick Show the points take their place)
   if (!(run && run.def.type === 'tricks')) hud.onEvents(events);
   sound.onEvents(events, playing);
@@ -239,6 +262,9 @@ function frame(now) {
   if (!debug.freeCam) follow.update(dt, ctrl, time);
   world.update(dt, time, camera, ctrl.pos);
   if (run) chalView.update(dt, time, camera);
+  shells.group.visible = !run;
+  $('hudShells').classList.toggle('hidden', !!run);
+  if (!run) shells.update(dt, time);
   fx.update(dt, time, ctrl);
   sound.update(dt, ctrl, camera.position.y < waveH(camera.position.x, camera.position.z, time), playing);
   hud.update(dt, ctrl, perf.fps);
@@ -252,7 +278,7 @@ else if (params.get('challenge')) startChallenge(params.get('challenge'));
 
 // handles for automated tests / debugging in the console
 window.__dd = {
-  THREE, scene, camera, renderer, ctrl, input, follow, world, menu, debug, settings, sound, progress, chalView,
+  THREE, scene, camera, renderer, ctrl, input, follow, world, menu, debug, settings, sound, progress, chalView, explore, shells,
   get run() { return run; }, startChallenge, startFree,
   get state() { return state; }, pause, resume, get fps() { return perf.fps; },
 };

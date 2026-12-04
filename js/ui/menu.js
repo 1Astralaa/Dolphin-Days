@@ -4,6 +4,7 @@ import { saveSettings } from '../core/settings.js';
 import { CHANGELOG, GAME_VERSION } from '../changelog.js';
 import { MUSIC_CREDITS } from '../audio/sound.js';
 import { CHALLENGES, fmtTime, ordinal, medalName } from '../modes/challenges.js';
+import { drawMap } from './map.js';
 
 const HELP = {
   kbm: [
@@ -12,6 +13,7 @@ const HELP = {
     ['A / D', 'swim sideways · spin in the air'],
     ['Shift / left click', 'boost'],
     ['Space / right click', 'jump'],
+    ['M', 'map'],
     ['Esc', 'menu'],
   ],
   gamepad: [
@@ -29,7 +31,8 @@ const HELP = {
 };
 
 export class Menu {
-  constructor(root, { input, settings, sound, progress, onPlay, onResume, onRestart, onMainMenu, onFreeSwim, onChallenge }) {
+  constructor(root, { input, settings, sound, progress, mapInfo, onPlay, onResume, onRestart, onMainMenu, onFreeSwim, onChallenge }) {
+    this.mapInfo = mapInfo;
     this.progress = progress;
     this.sound = sound;
     this.root = root;
@@ -52,6 +55,8 @@ export class Menu {
     this.q('#chalBtn').addEventListener('click', () => this.openChallenges());
     this.q('#modesBack').addEventListener('click', () => this.back());
     this.q('#chalBack').addEventListener('click', () => this.back());
+    this.q('#mapBtn').addEventListener('click', () => this.openMap());
+    this.q('#mapBack').addEventListener('click', () => this.back());
     this.q('#retryBtn').addEventListener('click', () => this.cb.onChallenge(this.lastChallenge));
     this.q('#resListBtn').addEventListener('click', () => { this.cb.onMainMenu(); this.openChallenges(); });
     this.q('#resMenuBtn').addEventListener('click', () => this.cb.onMainMenu());
@@ -99,6 +104,7 @@ export class Menu {
     if (v === 'modes') return this.q('#freeBtn');
     if (v === 'challenges') return this.q('#chalList button') || this.q('#chalBack');
     if (v === 'results') return this.q('#retryBtn');
+    if (v === 'map') return this.q('#mapBack');
     return this.q(this.mode === 'title' ? '#playBtn' : '#resumeBtn');
   }
 
@@ -140,6 +146,12 @@ export class Menu {
     this.root.dataset.view = view;
     this.render();
     if (this.input.gamepad.connected) this.focus(backSel ? this.q(backSel) : this.primaryButton());
+  }
+
+  // ---------- map ----------
+  openMap() {
+    this.openView('map');
+    this.q('#mapInfo').textContent = drawMap(this.q('#mapCanvas'), this.mapInfo());
   }
 
   // ---------- modes / challenges ----------
@@ -224,7 +236,7 @@ export class Menu {
     if (from === 'results') { this.cb.onMainMenu(); this.openChallenges(); return; }
     this.root.dataset.view = from === 'challenges' ? 'modes' : 'main';
     this.render();
-    const to = { credits: '#creditsBtn', news: '#newsBtn', modes: '#playBtn', challenges: '#chalBtn' }[from];
+    const to = { credits: '#creditsBtn', news: '#newsBtn', modes: '#playBtn', challenges: '#chalBtn', map: '#mapBtn' }[from];
     if (this.input.gamepad.connected) this.focus(this.q(to) || this.primaryButton());
   }
   closeNews() { this.back(); }

@@ -8,6 +8,7 @@ import { createIsland } from './island.js';
 import { createReef } from './reef.js';
 import { createSeaLife } from './sealife.js';
 import { createAtmosphere } from './atmosphere.js';
+import { createPlaces } from './places.js';
 
 export function createWorld(scene) {
   const hemi = new THREE.HemisphereLight('#d8f4ff', '#3d8f8a', 1.9);
@@ -18,14 +19,18 @@ export function createWorld(scene) {
   const sky = createSky();
   const reef = createReef();
   const life = createSeaLife();
-  scene.add(sky.group, createTerrain(), createIsland(), reef.group, life.group, createWater());
+  const places = createPlaces();
+  const water = createWater();
+  scene.add(sky.group, createTerrain(), createIsland(), reef.group, life.group, places.group, water);
   const atmosphere = createAtmosphere(scene, { sky, hemi, sun });
 
   return {
-    atmosphere, life,
+    atmosphere, life, places,
     update(dt, t, camera, dolphinPos) {
       SHARED.uTime.value = t;
       sky.update(camera);
+      water.userData.follow(camera);
+      places.update(dt, t, camera);
       reef.update(dt, t, dolphinPos);
       life.update(dt, t);
       atmosphere.update(dt, t, camera);

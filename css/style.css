@@ -69,7 +69,7 @@ body[data-scheme="kbm"] .only-kbm { display: flex !important; }
 
 /* changelog view */
 #menu:not([data-view="news"]) .view-news, #menu:not([data-view="credits"]) .view-credits, #menu:not([data-view="main"]) .view-main,
-#menu:not([data-view="modes"]) .view-modes, #menu:not([data-view="challenges"]) .view-challenges, #menu:not([data-view="results"]) .view-results { display: none; }
+#menu:not([data-view="map"]) .view-map, #menu:not([data-view="modes"]) .view-modes, #menu:not([data-view="challenges"]) .view-challenges, #menu:not([data-view="results"]) .view-results { display: none; }
 #menu[data-mode="results"] { background: rgba(6, 40, 62, 0.55); }
 
 /* game modes */
@@ -210,3 +210,10 @@ body[data-scheme="touch"].playing #touch { display: block; }
 /* the challenge list uses the full width, so all six fit on a phone held sideways */
 #menu .card.view-challenges { width: min(900px, 100%); }
 @media (max-height: 460px) { .chal small { font-size: 11px; } #menu button.chal { padding: 8px 10px; gap: 8px; grid-template-columns: 28px 1fr auto; } }
+
+/* map */
+#mapCanvas { display: block; width: min(64vh, 460px, 88vw); height: min(64vh, 460px, 88vw); margin: 0 auto; border-radius: 50%; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+#mapInfo { margin-top: 10px; font-size: 14px; font-weight: 800; color: var(--sand); }
+.view-map .actions { margin: 10px 0 0; }
+#hudShells { margin-top: 6px; font-size: 13px; color: #ffd36e; }
+@media (max-height: 460px) { #mapCanvas { width: min(62vh, 88vw); height: min(62vh, 88vw); } .view-map .news-title { display: none; } }

@@ -82,7 +82,7 @@ Its version becomes the game version shown at the bottom of the menu.
 
 Press **Play** to choose a mode:
 
-- **Free Swim:** explore the island at your own pace.
+- **Free Swim:** explore the archipelago at your own pace. Discover its 8 places (Palm Island, Turtle Cove, Lighthouse Rock, Arch Rock, the Blue Hole, the Old Shipwreck, the Sunken Ruins and the Kelp Forest) and collect 40 golden shells (a few float in the air and need a jump). Press **M** (or **Map** in the pause menu) for the map. Progress is saved in the browser.
 - **Challenges:** six challenges, each with gold, silver and bronze medals. Your best results are saved in the browser.
 
 | Challenge | What to do | Medals |
@@ -136,9 +136,9 @@ js/
     model.js         procedural low-poly dolphin + GPU swim animation (vertex shader)
     controller.js    movement: swim, turn, boost, dive, surface, breach, air, spins
   world/
-    heights.js       sea floor / island height function and wave function (shared by physics + rendering)
+    heights.js       the map's height function (islands, reefs, Blue Hole...) and wave function, shared by physics + rendering; PLACES lists the named places
     materials.js     shared flat-shaded material with caustics, depth tint and sway
-    terrain.js       sea floor + island mesh
+    terrain.js       sea floor + islands as 100 m tiles, each as detailed as it needs to be
     water.js         ocean surface shader (depth colours, foam, glints, view from below)
     sky.js           gradient sky dome + low-poly clouds
     island.js        palms, bushes, rocks, beach hut, jetty
@@ -146,15 +146,19 @@ js/
     sealife.js       turtles, manta rays, stingrays, jellyfish, beach crabs, seagulls (GPU-animated)
     characters.js    named animal characters (rival dolphins, Shelly the turtle, Zip the sailfish)
     atmosphere.js    above/below-water switch: fog, light shafts, floating particles
+    places.js        Turtle Cove, Lighthouse Rock, Arch Rock, Blue Hole, shipwreck, ruins, kelp forest, open sea floor
     world.js         puts the environment together
   audio/sound.js     music (streamed, crossfaded, muffled underwater), ocean ambience, when sounds play
   audio/synth.js     sound effects made in code with Web Audio: splashes, swooshes, bubbles, whistles, clicks, menu notes
   fx/splash.js       spray, foam rings and bubbles (fixed-size pools)
   ui/hud.js          depth / speed readout and jump toasts
+  ui/map.js          the map screen
   ui/menu.js         title screen, mode picker, challenge list, results, pause menu, control-scheme picker
   modes/
     challenges.js    the challenges: courses, rules, rival racing, scoring, medals, saved bests (runs in Node)
     challengeView.js rings, light beam, rivals with name tags, challenge HUD and countdown
+    explore.js       Free Swim goals: place discoveries and golden shells (runs in Node)
+    exploreView.js   the golden shells
 tools/stamp.py       version-stamps a copy of the site for publishing (cache-busting)
 .github/workflows/   GitHub Pages publishing
 tests/
@@ -204,6 +208,7 @@ Every number that affects how the dolphin moves is in `js/config.js`, with comme
 
 - Story mode: a short story that names the dolphin and introduces the other characters
 - Open World: a randomly generated world to explore
+- More sea life around the new places (mantas at the Blue Hole, fish at the wreck)
 - Collectibles (shells) and more challenges
 - Sea life to interact with (swim with turtles, a pod of wild dolphins)
 - More settings: touch control size and graphics quality
