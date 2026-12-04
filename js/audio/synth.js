@@ -222,6 +222,13 @@ export function ui(ctx, out, t, kind) {
     case 'move': note(ctx, out, t, 1046, 0.05, 0.08); break;
     case 'back': note(ctx, out, t, 659, 0.1); note(ctx, out, t + 0.07, 523, 0.1); break;
     case 'play': [523, 659, 784, 1046].forEach((f, i) => note(ctx, out, t + i * 0.07, f, 0.11, 0.3)); break;
+    // challenges
+    case 'tick': note(ctx, out, t, 880, 0.12, 0.18); break;                                   // 3, 2, 1...
+    case 'go': note(ctx, out, t, 1318, 0.14, 0.5); note(ctx, out, t, 659, 0.1, 0.5); break;   // GO!
+    case 'ring': note(ctx, out, t, 1046, 0.1, 0.2); note(ctx, out, t + 0.06, 1568, 0.1, 0.3); break;
+    case 'finish': [784, 988, 1175, 1568].forEach((f, i) => note(ctx, out, t + i * 0.11, f, 0.12, i === 3 ? 0.8 : 0.3)); break;
+    case 'lose': [659, 587, 523].forEach((f, i) => note(ctx, out, t + i * 0.16, f, 0.1, 0.35)); break;
+    case 'trick': note(ctx, out, t, 1175, 0.08, 0.15); note(ctx, out, t + 0.05, 1760, 0.07, 0.2); break;
     default: note(ctx, out, t, 784, 0.11, 0.18); break;
   }
 }

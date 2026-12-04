@@ -3,6 +3,7 @@
 import { saveSettings } from '../core/settings.js';
 import { CHANGELOG, GAME_VERSION } from '../changelog.js';
 import { MUSIC_CREDITS } from '../audio/sound.js';
+import { CHALLENGES, fmtTime, ordinal, medalName } from '../modes/challenges.js';
 
 const HELP = {
   kbm: [
@@ -28,12 +29,13 @@ const HELP = {
 };
 
 export class Menu {
-  constructor(root, { input, settings, sound, onPlay, onResume, onRestart, onMainMenu }) {
+  constructor(root, { input, settings, sound, progress, onPlay, onResume, onRestart, onMainMenu, onFreeSwim, onChallenge }) {
+    this.progress = progress;
     this.sound = sound;
     this.root = root;
     this.input = input;
     this.settings = settings;
-    this.cb = { onPlay, onResume, onRestart, onMainMenu };
+    this.cb = { onPlay, onResume, onRestart, onMainMenu, onFreeSwim, onChallenge };
     this.mode = 'title';
     this.q = (s) => root.querySelector(s);
     this.schemeBtns = [...root.querySelectorAll('[data-scheme]')];
@@ -45,6 +47,14 @@ export class Menu {
 
     for (const b of this.schemeBtns) b.addEventListener('click', () => this.chooseScheme(b.dataset.scheme));
     this.q('#playBtn').addEventListener('click', () => this.cb.onPlay());
+    // modes and challenges
+    this.q('#freeBtn').addEventListener('click', () => this.cb.onFreeSwim());
+    this.q('#chalBtn').addEventListener('click', () => this.openChallenges());
+    this.q('#modesBack').addEventListener('click', () => this.back());
+    this.q('#chalBack').addEventListener('click', () => this.back());
+    this.q('#retryBtn').addEventListener('click', () => this.cb.onChallenge(this.lastChallenge));
+    this.q('#resListBtn').addEventListener('click', () => { this.cb.onMainMenu(); this.openChallenges(); });
+    this.q('#resMenuBtn').addEventListener('click', () => this.cb.onMainMenu());
     this.q('#resumeBtn').addEventListener('click', () => this.cb.onResume());
     this.q('#restartBtn').addEventListener('click', () => this.cb.onRestart());
     this.q('#mainMenuBtn').addEventListener('click', () => this.cb.onMainMenu());
@@ -52,9 +62,9 @@ export class Menu {
     this.q('#sensDown').addEventListener('click', () => this.changeSens(-0.25));
     this.q('#sensUp').addEventListener('click', () => this.changeSens(0.25));
     this.q('#newsBtn').addEventListener('click', () => this.openNews());
-    this.q('#newsBack').addEventListener('click', () => this.closeNews());
+    this.q('#newsBack').addEventListener('click', () => this.back());
     this.q('#creditsBtn').addEventListener('click', () => this.openView('credits', '#creditsBack'));
-    this.q('#creditsBack').addEventListener('click', () => this.closeNews());
+    this.q('#creditsBack').addEventListener('click', () => this.back());
     for (const [id, key, d] of [['#musicDown', 'musicVol', -1], ['#musicUp', 'musicVol', 1], ['#sfxDown', 'sfxVol', -1], ['#sfxUp', 'sfxVol', 1]]) {
       this.q(id).addEventListener('click', () => this.changeVol(key, d));
     }
@@ -62,7 +72,8 @@ export class Menu {
     root.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      this.sound?.ui(b.id === 'playBtn' || b.id === 'resumeBtn' ? 'play' : b.id === 'newsBack' || b.id === 'creditsBack' ? 'back' : 'click');
+      this.sound?.ui(b.id === 'resumeBtn' || b.id === 'freeBtn' || b.id === 'retryBtn' || b.classList.contains('chal') ? 'play'
+        : /Back$/.test(b.id) ? 'back' : 'click');
     });
     this.buildNews();
     this.buildCredits();
@@ -71,10 +82,10 @@ export class Menu {
 
   get visible() { return !this.root.classList.contains('hidden'); }
 
-  show(mode) {
+  show(mode, view = 'main') {
     this.mode = mode;
     this.root.dataset.mode = mode;
-    this.root.dataset.view = 'main';
+    this.root.dataset.view = view;
     this.root.classList.remove('hidden');
     this.render();
     if (this.input.gamepad.connected) this.focus(this.primaryButton());
@@ -82,8 +93,12 @@ export class Menu {
   hide() { this.root.classList.add('hidden'); this.clearFocus(); }
 
   primaryButton() {
-    if (this.root.dataset.view === 'news') return this.q('#newsBack');
-    if (this.root.dataset.view === 'credits') return this.q('#creditsBack');
+    const v = this.root.dataset.view;
+    if (v === 'news') return this.q('#newsBack');
+    if (v === 'credits') return this.q('#creditsBack');
+    if (v === 'modes') return this.q('#freeBtn');
+    if (v === 'challenges') return this.q('#chalList button') || this.q('#chalBack');
+    if (v === 'results') return this.q('#retryBtn');
     return this.q(this.mode === 'title' ? '#playBtn' : '#resumeBtn');
   }
 
@@ -124,7 +139,72 @@ export class Menu {
   openView(view, backSel) {
     this.root.dataset.view = view;
     this.render();
-    if (this.input.gamepad.connected) this.focus(this.q(backSel));
+    if (this.input.gamepad.connected) this.focus(backSel ? this.q(backSel) : this.primaryButton());
+  }
+
+  // ---------- modes / challenges ----------
+  openModes() { this.openView('modes'); }
+  openChallenges() {
+    this.buildChallenges();
+    this.root.dataset.mode = this.mode = 'title';
+    this.openView('challenges');
+    this.q('#chalList').scrollTop = 0;
+  }
+  medalDot(m) { return m >= 0 ? `<span class="medal-dot m${m}" title="${medalName(m)}"></span>` : ''; }
+  bestText(c, p) {
+    if (!p || p.best == null) return 'Not played';
+    if (c.type === 'race') return `Best: ${ordinal(p.place)} · ${fmtTime(p.best)}`;
+    if (c.type === 'rings') return `Best: ${fmtTime(p.best)}`;
+    return `Best: ${p.best}${c.type === 'rush' ? ' rings' : ''}`;
+  }
+  buildChallenges() {
+    const list = this.q('#chalList');
+    list.textContent = '';
+    for (const c of CHALLENGES) {
+      const p = this.progress[c.id];
+      const b = document.createElement('button');
+      b.className = 'chal';
+      b.innerHTML = `<span class="ic"></span><span><b></b><small></small></span><span class="best">${this.medalDot(p ? p.medal : -1)}<br><span class="bt"></span></span>`;
+      b.querySelector('.ic').textContent = c.icon;
+      b.querySelector('b').textContent = c.name;
+      b.querySelector('small').textContent = c.desc;
+      b.querySelector('.bt').textContent = this.bestText(c, p);
+      b.addEventListener('click', () => this.cb.onChallenge(c.id));
+      list.append(b);
+    }
+  }
+  medalCount() {
+    const n = CHALLENGES.filter((c) => (this.progress[c.id]?.medal ?? -1) >= 0).length;
+    return `${n} / ${CHALLENGES.length} medals`;
+  }
+  // The results screen after a challenge.
+  showResults(def, r, isBest) {
+    this.lastChallenge = def.id;
+    const title = r.timeUp ? (def.type === 'rush' ? 'Out of time!' : "Time's up!")
+      : def.type === 'race' ? (r.place === 1 ? 'You won!' : `${ordinal(r.place)} place`) : 'Finished!';
+    this.q('#resTitle').textContent = `${def.name}: ${title}`;
+    const m = this.q('#resMedal');
+    m.className = `medal ${r.medal >= 0 ? `m${r.medal}` : 'none'}`;
+    m.textContent = r.medal >= 0 ? medalName(r.medal) : 'No medal';
+    const lines = [];
+    if (def.type === 'race') lines.push(['Place', `${ordinal(r.place)} of ${r.of}`]);
+    if (r.time != null) lines.push(['Time', fmtTime(r.time)]);
+    if (def.type === 'tricks') lines.push(['Score', String(r.score)]);
+    if (def.type === 'rush') lines.push(['Rings', String(r.score)]);
+    if (def.medals) {
+      const f = (v) => (def.type === 'rings' ? fmtTime(v) : v);
+      lines.push(['Gold / Silver / Bronze', def.medals.map(f).join(' / ')]);
+    } else lines.push(['Medals', def.rivals.length === 1 ? 'Win for gold' : '1st gold · 2nd silver · 3rd bronze']);
+    const box = this.q('#resLines');
+    box.textContent = '';
+    for (const [k, v] of lines) {
+      const d = document.createElement('div');
+      const a = document.createElement('span'); a.textContent = k;
+      const b = document.createElement('b'); b.textContent = v;
+      d.append(a, b); box.append(d);
+    }
+    if (isBest) { const d = document.createElement('div'); d.className = 'pb'; d.textContent = 'New personal best!'; box.append(d); }
+    this.show('results', 'results');
   }
   changeVol(key, d) {
     this.settings[key] = Math.min(10, Math.max(0, this.settings[key] + d));
@@ -138,12 +218,16 @@ export class Menu {
     this.render();
     if (this.input.gamepad.connected) this.focus(this.q('#newsBack'));
   }
-  closeNews() {
+  // Go back one screen.
+  back() {
     const from = this.root.dataset.view;
-    this.root.dataset.view = 'main';
+    if (from === 'results') { this.cb.onMainMenu(); this.openChallenges(); return; }
+    this.root.dataset.view = from === 'challenges' ? 'modes' : 'main';
     this.render();
-    if (this.input.gamepad.connected) this.focus(this.q(from === 'credits' ? '#creditsBtn' : '#newsBtn'));
+    const to = { credits: '#creditsBtn', news: '#newsBtn', modes: '#playBtn', challenges: '#chalBtn' }[from];
+    if (this.input.gamepad.connected) this.focus(this.q(to) || this.primaryButton());
   }
+  closeNews() { this.back(); }
 
   chooseScheme(s) {
     this.settings.scheme = s;
@@ -173,6 +257,7 @@ export class Menu {
     this.q('#newsBadge').classList.toggle('hidden', s.seenVersion === GAME_VERSION);
     this.q('#musicVal').textContent = s.musicVol;
     this.q('#sfxVal').textContent = s.sfxVol;
+    this.q('#medalCount').textContent = this.medalCount();
     this.renderPadStatus();
   }
 
@@ -210,18 +295,20 @@ export class Menu {
     const list = this.focusables();
     let cur = list.indexOf(this.root.querySelector('.pad-focus'));
     for (const ev of events) {
-      if (this.root.dataset.view !== 'main' && (ev === 'back' || ev === 'start')) { this.sound?.ui('back'); this.closeNews(); return; }
+      if (this.root.dataset.view !== 'main' && (ev === 'back' || ev === 'start')) { this.sound?.ui('back'); this.back(); return; }
       if (ev === 'start') { this.mode === 'title' ? this.cb.onPlay() : this.cb.onResume(); return; }
       if (ev === 'back' && this.mode === 'pause') { this.cb.onResume(); return; }
       if (ev === 'select') {
         if (cur < 0) { this.focus(this.primaryButton()); continue; }
         list[cur].click();
-        // the clicked button may have re-rendered; keep focus on it
-        this.focus(list[cur]);
+        // the clicked button may have re-rendered; keep focus on it (or, if it opened another
+        // screen, the main button there)
+        if (!this.visible) continue;
+        this.focus(list[cur].offsetParent !== null ? list[cur] : this.primaryButton());
         continue;
       }
       if (cur < 0) { this.focus(this.primaryButton()); cur = list.indexOf(this.primaryButton()); continue; }
-      if (this.root.dataset.view !== 'main' && (ev === 'up' || ev === 'down')) {
+      if ((this.root.dataset.view === 'news' || this.root.dataset.view === 'credits') && (ev === 'up' || ev === 'down')) {
         this.q(this.root.dataset.view === 'news' ? '#newsList' : '#creditsList').scrollBy({ top: ev === 'up' ? -120 : 120, behavior: 'smooth' });
         continue;
       }

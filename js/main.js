@@ -13,6 +13,8 @@ import { VERSION } from './version.js';
 import { GAME_VERSION } from './changelog.js';
 import { Sound } from './audio/sound.js';
 import { waveH } from './world/heights.js';
+import { ChallengeRun, challengeById, loadProgress, saveResult } from './modes/challenges.js';
+import { ChallengeView } from './modes/challengeView.js';
 
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -64,10 +66,19 @@ function adaptQuality(dt) {
   if (next !== pixelRatio) { pixelRatio = next; renderer.setPixelRatio(pixelRatio); resize(); }
 }
 
-// ---------- game state: 'title' -> 'playing' <-> 'paused' ----------
+// ---------- challenges ----------
+const progress = loadProgress();
+const chalView = new ChallengeView(scene, {
+  panel: $('chal'), main: $('chalMain'), sub: $('chalSub'), arrow: $('chalArrow'), dist: $('chalDist'),
+  count: $('countdown'), tags: $('tags'), hint: $('jumpHint'),
+});
+let run = null, resultsTimer = 0;
+
+// ---------- game state: 'title' -> 'playing' <-> 'paused'; challenges end in 'results' ----------
 let state = 'title', time = 0, last = performance.now(), pausedAt = 0;
 const idleInput = { x: 0, y: 0, boost: false, jump: false };
-const debug = { paused: false, freeCam: false };
+const holdInput = { x: 0, y: 0, boost: false, jump: false, throttle: 0 }; // waiting at the start line
+const debug = { paused: false, freeCam: false, freezeRun: false };
 const body = document.body;
 
 const sound = new Sound(settings);
@@ -80,8 +91,34 @@ function enterPlay() {
   body.classList.remove('paused');
   if (input.scheme === 'kbm') input.kbm.lock(); // needs the click that got us here
 }
+// Title screen "Play": choose a mode
 function start() {
   if (state !== 'title') return;
+  menu.openModes();
+}
+function startFree() {
+  if (state !== 'title') return;
+  endChallenge();
+  ctrl.reset(); follow.first = true; input.resetMouse();
+  begin();
+}
+function startChallenge(id) {
+  const def = challengeById(id);
+  if (!def) return;
+  if (state === 'paused' || state === 'results') leaveToTitle();
+  endChallenge();
+  run = new ChallengeRun(def, (Math.random() * 1e9) | 0);
+  ctrl.reset();
+  ctrl.pos.x = run.start.x; ctrl.pos.y = run.start.y; ctrl.pos.z = run.start.z; ctrl.yaw = run.start.yaw;
+  ctrl.speed = 0;
+  follow.first = true; input.resetMouse();
+  chalView.start(run);
+  sound.ui('tick');
+  chalView.countdown('3');
+  begin();
+}
+function endChallenge() { run = null; chalView.clear(); }
+function begin() {
   enterPlay();
   if (input.scheme === 'touch') {
     // best effort: fullscreen + landscape on phones (ignored where unsupported)
@@ -97,20 +134,41 @@ function pause() {
   menu.show('pause');
 }
 function resume() { if (state === 'paused') enterPlay(); }
-function restart() { ctrl.reset(); follow.first = true; input.resetMouse(); enterPlay(); }
-// back to the title screen (the dolphin starts fresh next time you press Play)
-function toMainMenu() {
-  if (state !== 'paused') return;
+function restart() {
+  if (run) { const id = run.def.id; state = 'title'; startChallenge(id); return; }
+  ctrl.reset(); follow.first = true; input.resetMouse(); enterPlay();
+}
+function leaveToTitle() {
   state = 'title';
+  endChallenge();
   ctrl.reset(); follow.first = true; input.resetMouse();
   input.kbm.unlock();
   $('hud').classList.add('hidden');
   body.classList.remove('playing', 'paused');
+}
+// back to the title screen (the dolphin starts fresh next time you press Play)
+function toMainMenu() {
+  if (state !== 'paused' && state !== 'results') return;
+  leaveToTitle();
   sound.setMusic('menu');
   menu.show('title');
 }
+// a challenge is over: save the result and show it
+function showResults() {
+  state = 'results';
+  input.kbm.unlock();
+  body.classList.remove('playing');
+  $('hud').classList.add('hidden');
+  sound.setPaused(true);
+  const r = run.result;
+  const best = saveResult(progress, r);
+  menu.showResults(run.def, r, best);
+}
 
-const menu = new Menu($('menu'), { input, settings, sound, onPlay: start, onResume: resume, onRestart: restart, onMainMenu: toMainMenu });
+const menu = new Menu($('menu'), {
+  input, settings, sound, progress, onPlay: start, onResume: resume, onRestart: restart, onMainMenu: toMainMenu,
+  onFreeSwim: startFree, onChallenge: startChallenge,
+});
 $('version').textContent = `v${GAME_VERSION}` + (VERSION === 'dev' ? ' (dev)' : ` · build ${VERSION}`);
 $('menuBtn').addEventListener('click', pause);
 input.kbm.onLockChange = (locked) => {
@@ -118,7 +176,7 @@ input.kbm.onLockChange = (locked) => {
   if (!locked && state === 'playing' && input.scheme === 'kbm') pause(); // Esc releases the mouse -> menu
 };
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && menu.visible && $('menu').dataset.view !== 'main') { sound.ui('back'); menu.closeNews(); return; }
+  if (e.code === 'Escape' && menu.visible && $('menu').dataset.view !== 'main') { sound.ui('back'); menu.back(); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (state === 'playing') pause();
     else if (state === 'paused' && performance.now() - pausedAt > 300) resume();
@@ -138,7 +196,9 @@ function frame(now) {
   else if (state === 'playing' && input.gamepad.pressed('START')) pause();
 
   const playing = state === 'playing';
-  const inp = playing ? input.update(dt) : idleInput;
+  let inp = playing ? input.update(dt) : idleInput;
+  if (run && playing && run.inputLocked) inp = holdInput;              // waiting for GO
+  if (run && run.state === 'done') inp = idleInput;                     // race over: cruise along
   const events = debug.paused || state === 'paused' ? [] : ctrl.update(dt, inp, time);
   for (const e of events) {
     if (e.type === 'breach') { fx.splash(e.x, e.z, e.power * 0.6, time); input.rumble(e.power * 0.3); }
@@ -154,12 +214,31 @@ function frame(now) {
       input.rumble(0.5);
     }
   }
-  hud.onEvents(events);
+  if (run && state !== 'paused' && !debug.freezeRun) {
+    const ce = run.update(dt, ctrl, events);
+    chalView.onEvents(ce);
+    for (const e of ce) {
+      if (e.type === 'count') sound.ui('tick');
+      if (e.type === 'go') { sound.ui('go'); input.rumble(0.3); }
+      if (e.type === 'ring') { sound.ui('ring'); fx.bubbleBurst(e.x, Math.min(e.y, -0.5), e.z, 16); input.rumble(0.25); if (e.bonus) hud.show(`+${e.bonus.toFixed(1)} s`); }
+      if (e.type === 'trick') { sound.ui('trick'); hud.show(`+${e.points}${e.combo > 1 ? `  x${e.combo} combo!` : ''}`, e.combo > 1 || e.spins >= 2); }
+      if (e.type === 'finish') {
+        const r = e.result;
+        sound.ui(r.medal >= 0 ? 'finish' : 'lose');
+        hud.show(r.timeUp ? "Time's up!" : r.type === 'race' && r.place === 1 ? 'You win!' : 'Finish!', true);
+        resultsTimer = 1.8;
+      }
+    }
+    if (run.state === 'done' && state === 'playing' && (resultsTimer -= dt) <= 0) showResults();
+  }
+  // the usual jump / spin toasts (in Trick Show the points take their place)
+  if (!(run && run.def.type === 'tricks')) hud.onEvents(events);
   sound.onEvents(events, playing);
 
   dolphin.sync(ctrl);
   if (!debug.freeCam) follow.update(dt, ctrl, time);
   world.update(dt, time, camera, ctrl.pos);
+  if (run) chalView.update(dt, time, camera);
   fx.update(dt, time, ctrl);
   sound.update(dt, ctrl, camera.position.y < waveH(camera.position.x, camera.position.z, time), playing);
   hud.update(dt, ctrl, perf.fps);
@@ -168,7 +247,12 @@ function frame(now) {
 }
 
 requestAnimationFrame(frame);
-if (params.has('play')) start();
+if (params.has('play')) startFree();
+else if (params.get('challenge')) startChallenge(params.get('challenge'));
 
 // handles for automated tests / debugging in the console
-window.__dd = { THREE, scene, camera, renderer, ctrl, input, follow, world, menu, debug, settings, sound, get state() { return state; }, pause, resume, get fps() { return perf.fps; } };
+window.__dd = {
+  THREE, scene, camera, renderer, ctrl, input, follow, world, menu, debug, settings, sound, progress, chalView,
+  get run() { return run; }, startChallenge, startFree,
+  get state() { return state; }, pause, resume, get fps() { return perf.fps; },
+};

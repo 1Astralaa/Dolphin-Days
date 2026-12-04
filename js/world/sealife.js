@@ -80,7 +80,7 @@ function swimmerList(r, n, loopOpts, speed, extra) {
 }
 
 // ---------- sea turtles ----------
-function turtleGeometry() {
+export function turtleGeometry() {
   // nose +z. aFlap: how much a vertex paddles (front flippers 1, back flippers 0.4)
   const shellCols = ['#6f7b3c', '#7f8a44', '#5d6a34', '#8a8148'];
   const shell = part(new THREE.SphereGeometry(1, 8, 5), (x, y, z, f) => (y < -0.02 ? '#e9dca4' : shellCols[f % 4]), mat([0, 0, 0], [0, 0, 0], [0.5, 0.2, 0.66]));

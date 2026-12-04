@@ -3,6 +3,19 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.8.0',
+    date: '2026-12-04',
+    title: 'Challenges!',
+    changes: [
+      'New: Play now lets you choose a mode: Free Swim or Challenges (Story and Open World are coming)',
+      'Reef Rings and Island Lap: swim through glowing rings against the clock (some need a jump!)',
+      'Race Rio, and the Reef Cup against Shelly the sea turtle, Rio the spinner dolphin and Zip the sailfish',
+      'Trick Show: one minute of jumps, spins and combos for points',
+      'Ring Rush: endless rings, each one adds time to the clock',
+      'Win gold, silver and bronze medals; your best results are saved',
+    ],
+  },
+  {
     version: '0.7.3',
     date: '2026-12-04',
     title: 'Icons in every browser',

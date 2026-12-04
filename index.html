@@ -60,6 +60,12 @@
     <div class="bar"><div id="hudSpeed"></div></div>
   </div>
   <div id="toast"></div>
+  <!-- challenge HUD -->
+  <div id="chal" class="hidden"><div id="chalMain">0.00</div><div id="chalSub"></div></div>
+  <div id="chalArrow" class="hidden"><div class="arr"></div><div id="chalDist"></div></div>
+  <div id="jumpHint" class="hidden">Jump through!</div>
+  <div id="countdown"></div>
+  <div id="tags"></div>
   <div id="lockHint">Click to steer with the mouse</div>
   <button id="menuBtn" title="Menu" aria-label="Menu">☰</button>
   <div id="fps"></div>
@@ -114,6 +120,37 @@
       <button id="creditsBtn" class="small">Credits</button>
     </div>
     <div id="version"></div>
+  </div>
+
+  <!-- game modes -->
+  <div class="card view-modes">
+    <h2 class="news-title">Choose a mode</h2>
+    <div class="modes">
+      <button id="freeBtn" class="mode"><b>Free Swim</b><span>Explore the island at your own pace.</span></button>
+      <button id="chalBtn" class="mode"><b>Challenges</b><span>Races, rings and tricks. Win medals!</span><em id="medalCount"></em></button>
+      <button class="mode soon" disabled><b>Story</b><span>Coming soon</span></button>
+      <button class="mode soon" disabled><b>Open World</b><span>Coming soon</span></button>
+    </div>
+    <div class="actions"><button id="modesBack">Back</button></div>
+  </div>
+
+  <!-- challenge list -->
+  <div class="card view-challenges">
+    <h2 class="news-title">Challenges</h2>
+    <div id="chalList" class="chal-list"></div>
+    <div class="actions"><button id="chalBack">Back</button></div>
+  </div>
+
+  <!-- challenge results -->
+  <div class="card view-results">
+    <h2 id="resTitle" class="news-title">Finished!</h2>
+    <div id="resMedal" class="medal"></div>
+    <div id="resLines" class="section res-lines"></div>
+    <div class="actions">
+      <button id="retryBtn" class="primary">Retry</button>
+      <button id="resListBtn">Challenges</button>
+      <button id="resMenuBtn">Main menu</button>
+    </div>
   </div>
 
   <!-- changelog ("What's new") -->

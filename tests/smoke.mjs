@@ -77,6 +77,9 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   check(await page.isVisible('#playBtn') && !(await page.isVisible('#newsBadge')), 'Back returns to the menu and the NEW badge is cleared');
 
   await page.click('#playBtn');
+  check(await page.isVisible('#freeBtn') && await page.isVisible('#chalBtn'), 'Play opens the mode picker');
+  await shot('01c-modes');
+  await page.click('#freeBtn');
   await wait(2000);
   check(await dd(page, () => window.__dd.state) === 'playing', 'Play starts the game');
   check(await dd(page, () => { const s = window.__dd.sound; return s.gameDeck.playing && /game-/.test(s.gameDeck.cur.url) && s.gameDeck.gain.gain.value > 0.5 && s.menuDeck.gain.gain.value < 0.5; }),
@@ -162,7 +165,7 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   check(await dd(page, () => window.__dd.settings.scheme) === 'kbm', 'saved scheme is remembered after reload');
 
   // dolphin close-ups (simulation frozen, camera placed by hand)
-  await page.click('#playBtn');
+  await page.click('#playBtn'); await page.click('#freeBtn');
   const pose = (cam, look, phase) => dd(page, ([cam, look, phase]) => {
     const d = window.__dd; d.debug.paused = true; d.debug.freeCam = true;
     Object.assign(d.ctrl.pos, { x: 10, y: 3, z: 120 }); d.ctrl.yaw = 0; d.ctrl.pitch = 0; d.ctrl.roll = 0;
@@ -199,7 +202,9 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await press(13); // D-pad down moves focus
   check(await dd(page, () => document.activeElement && document.activeElement.id !== 'playBtn'), 'D-pad moves the menu focus');
   await press(12); // back up to Play
-  await press(0);  // A = Play
+  await press(0);  // A = Play -> mode picker, focus on Free Swim
+  check(await dd(page, () => document.activeElement && document.activeElement.id === 'freeBtn'), 'controller focus moves to the mode picker');
+  await press(0);  // A = Free Swim
   await wait(300);
   check(await dd(page, () => window.__dd.state) === 'playing', 'A on Play starts the game');
 
@@ -228,7 +233,7 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   const { ctx, page } = await openPage({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
   await page.screenshot({ path: `${out}/09-mobile-title.png` });
   check(await dd(page, () => window.__dd.settings.scheme) === 'touch', 'phones default to Touch screen');
-  await page.tap('#playBtn');
+  await page.tap('#playBtn'); await page.tap('#freeBtn');
   await page.waitForTimeout(800);
   check(await page.isVisible('#jumpBtn') && await page.isVisible('#menuBtn'), 'touch buttons and menu button are shown');
   // fps counter sits beside the menu button, not under it
@@ -272,7 +277,7 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await page.waitForTimeout(300);
   check(await dd(page, () => window.__dd.state) === 'title' && await page.isVisible('#playBtn') && !(await page.isVisible('#jumpBtn')),
     'Main menu button returns to the title screen');
-  await page.tap('#playBtn');
+  await page.tap('#playBtn'); await page.tap('#freeBtn');
   await page.waitForTimeout(300);
   check(await dd(page, () => window.__dd.state) === 'playing' && await page.isVisible('#jumpBtn'), 'Play works again after returning to the main menu');
   await page.tap('#menuBtn');
@@ -281,6 +286,77 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await page.tap('#resumeBtn');
   await page.waitForTimeout(300);
   check(!(await page.isVisible('#jumpBtn')), 'switching away from Touch hides the touch buttons');
+  await ctx.close();
+}
+
+// ============ 4. challenges ============
+{
+  const { ctx, page } = await openPage({ viewport: { width: 1000, height: 560 } });
+  const wait = (ms) => page.waitForTimeout(ms);
+  const shot = (name) => page.screenshot({ path: `${out}/${name}.png` });
+  await page.click('#playBtn');
+  await page.click('#chalBtn');
+  const n = await page.locator('#chalList button.chal').count();
+  check(n === 6, `challenge list shows ${n} challenges`);
+  await shot('12-challenge-list');
+  await page.locator('#chalList button.chal').first().click();
+  await wait(400);
+  check(await dd(page, () => window.__dd.state === 'playing' && window.__dd.run?.state === 'countdown'), 'picking a challenge starts it with a countdown');
+  await shot('13-countdown');
+  const start = await dd(page, () => ({ ...window.__dd.ctrl.pos }));
+  await page.waitForFunction(() => window.__dd.run?.state === 'running', null, { timeout: 20000 });
+  const moved = await dd(page, (s) => Math.hypot(window.__dd.ctrl.pos.x - s.x, window.__dd.ctrl.pos.z - s.z), start);
+  check(moved < 4, `the dolphin waits at the start line during the countdown (moved ${moved.toFixed(1)} m)`);
+  await wait(1200);
+  await shot('14-rings');
+  // swim through every ring (simulation frozen, dolphin placed either side of each ring)
+  await dd(page, () => { window.__dd.debug.paused = true; });
+  const rings = await dd(page, () => window.__dd.run.rings.length);
+  for (let i = 0; i < rings; i++) {
+    for (const side of [-1.2, 1.2]) {
+      await dd(page, ([i, side]) => { const g = window.__dd.run.rings[i], p = window.__dd.ctrl.pos; p.x = g.x + g.n.x * side; p.y = g.y + g.n.y * side; p.z = g.z + g.n.z * side; }, [i, side]);
+      // wait for the game to draw a frame or two
+      await dd(page, () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    }
+  }
+  check(await dd(page, () => window.__dd.run.state === 'done'), `swimming through all ${rings} rings finishes the challenge`);
+  await page.waitForFunction(() => window.__dd.state === 'results', null, { timeout: 5000 }).catch(() => {});
+  check(await page.isVisible('#retryBtn') && /Gold/.test(await page.textContent('#resMedal')), `results screen shows a medal (${await page.textContent('#resMedal')})`);
+  await shot('15-results');
+  check(await dd(page, () => JSON.parse(localStorage.getItem('dolphin-days-progress-v1'))['reef-rings']?.medal === 0), 'the medal is saved');
+  await dd(page, () => { window.__dd.debug.paused = false; });
+
+  // a race against the rivals
+  await page.click('#resListBtn');
+  check(await page.isVisible('#chalList') && /Best/.test(await page.textContent('#chalList')), 'challenge list shows the saved best');
+  await page.locator('#chalList button.chal', { hasText: 'Reef Cup' }).click();
+  await page.waitForFunction(() => window.__dd.run?.state === 'running', null, { timeout: 20000 });
+  await dd(page, () => { window.__dd.input.kbm.keys?.add?.('KeyW'); });
+  await wait(2500);
+  const race = await dd(page, () => ({ n: window.__dd.run.rivals.length, moved: window.__dd.run.rivals.every((r) => r.s > 3), tags: [...document.querySelectorAll('.rivalTag')].filter((t) => t.style.display !== 'none').length }));
+  check(race.n === 3 && race.moved, 'rivals race along the course');
+  check(race.tags >= 1, `rival name tags are shown (${race.tags} visible)`);
+  await shot('16-race');
+  // look back at the pack
+  await dd(page, () => { const d = window.__dd; d.debug.paused = true; d.debug.freeCam = true; d.debug.freezeRun = true; const r = d.run.rivals[1].pos; d.camera.position.set(r.x + 2.2, r.y + 0.7, r.z + 3); d.camera.lookAt(r.x, r.y, r.z); });
+  await wait(500);
+  await shot('17-rivals');
+  await dd(page, () => { const d = window.__dd; const r = d.run.rivals[2].pos; d.camera.position.set(r.x + 2.5, r.y + 0.6, r.z + 3.5); d.camera.lookAt(r.x, r.y, r.z); });
+  await wait(300);
+  await shot('18-zip');
+  await dd(page, () => { const d = window.__dd; const r = d.run.rivals[0].pos; d.camera.position.set(r.x + 2.5, r.y + 0.8, r.z + 3); d.camera.lookAt(r.x, r.y, r.z); });
+  await wait(300);
+  await shot('19-shelly');
+  await dd(page, () => { window.__dd.debug.paused = false; window.__dd.debug.freeCam = false; window.__dd.debug.freezeRun = false; });
+  await page.keyboard.press('Escape');
+  await wait(300);
+  check(await dd(page, () => window.__dd.state) === 'paused', 'Esc pauses a challenge');
+  await page.click('#restartBtn');
+  await wait(300);
+  check(await dd(page, () => window.__dd.run?.state === 'countdown' && window.__dd.run.def.id === 'reef-cup'), 'Restart restarts the challenge');
+  await page.keyboard.press('Escape'); await wait(300);
+  await page.click('#mainMenuBtn');
+  check(await dd(page, () => window.__dd.state === 'title' && !window.__dd.run && document.querySelectorAll('.rivalTag').length === 0), 'Main menu leaves the challenge');
   await ctx.close();
 }
 

@@ -78,6 +78,26 @@ To record an update, add an entry at the top of `js/changelog.js`:
 
 Its version becomes the game version shown at the bottom of the menu.
 
+## Game modes
+
+Press **Play** to choose a mode:
+
+- **Free Swim:** explore the island at your own pace.
+- **Challenges:** six challenges, each with gold, silver and bronze medals. Your best results are saved in the browser.
+
+| Challenge | What to do | Medals |
+|---|---|---|
+| Reef Rings | swim through 12 rings along the reef | by time |
+| Island Lap | a full lap of 19 rings: deep dives, and pink rings in the air that need a jump | by time |
+| Race Rio | race Rio the spinner dolphin | win for gold |
+| Reef Cup | race Shelly the sea turtle, Rio and Zip the sailfish round the island | 1st, 2nd, 3rd |
+| Trick Show | 60 seconds of jumps, spins and combos (jump again within 3 s of landing) | by score |
+| Ring Rush | endless rings; each one adds a little less time to the clock | by rings |
+
+- **Story** and **Open World** are coming next.
+
+The next ring is gold, with a beam of light above it. An arrow under the clock points to it when it's off screen. Challenges, courses, medal times and rival speeds are in `js/modes/challenges.js`. `tests/challenges.test.mjs` checks them with an autopilot that drives the real dolphin: every course can be finished, the autopilot earns gold and beats the rivals, and a slower swimmer doesn't.
+
 ## Sound and music
 
 - **Music:** real, royalty-free tracks by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The licence only requires a credit, which is shown in the game's **Credits** page and in `assets/music/CREDITS.txt`.
@@ -124,17 +144,22 @@ js/
     island.js        palms, bushes, rocks, beach hut, jetty
     reef.js          corals, sponges, tube corals, urchins, clams, kelp forests, seagrass meadows, fish schools
     sealife.js       turtles, manta rays, stingrays, jellyfish, beach crabs, seagulls (GPU-animated)
+    characters.js    named animal characters (rival dolphins, Shelly the turtle, Zip the sailfish)
     atmosphere.js    above/below-water switch: fog, light shafts, floating particles
     world.js         puts the environment together
   audio/sound.js     music (streamed, crossfaded, muffled underwater), ocean ambience, when sounds play
   audio/synth.js     sound effects made in code with Web Audio: splashes, swooshes, bubbles, whistles, clicks, menu notes
   fx/splash.js       spray, foam rings and bubbles (fixed-size pools)
   ui/hud.js          depth / speed readout and jump toasts
-  ui/menu.js         title screen + pause menu with the control-scheme picker
+  ui/menu.js         title screen, mode picker, challenge list, results, pause menu, control-scheme picker
+  modes/
+    challenges.js    the challenges: courses, rules, rival racing, scoring, medals, saved bests (runs in Node)
+    challengeView.js rings, light beam, rivals with name tags, challenge HUD and countdown
 tools/stamp.py       version-stamps a copy of the site for publishing (cache-busting)
 .github/workflows/   GitHub Pages publishing
 tests/
   sim.test.mjs       headless gameplay + model tests (Node)
+  challenges.test.mjs challenge courses, medals and rivals, checked with an autopilot (Node)
   smoke.mjs          browser test: plays with each control scheme (simulated controller too), checks for errors
 ```
 
@@ -177,7 +202,9 @@ Every number that affects how the dolphin moves is in `js/config.js`, with comme
 
 ## Next steps (ideas)
 
-- Collectibles (rings, shells) and a simple goal loop
+- Story mode: a short story that names the dolphin and introduces the other characters
+- Open World: a randomly generated world to explore
+- Collectibles (shells) and more challenges
 - Sea life to interact with (swim with turtles, a pod of wild dolphins)
 - More settings: touch control size and graphics quality
 - Package for Google Play with [Capacitor](https://capacitorjs.com/docs/android): wrap the web app as an Android app, add an icon and splash screen, and lock to landscape

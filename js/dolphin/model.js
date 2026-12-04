@@ -40,7 +40,9 @@ function stationAt(z) {
   return z > STATIONS[0][0] ? STATIONS[0] : STATIONS[STATIONS.length - 1];
 }
 
-const BACK = new THREE.Color('#3a6f9f'), SIDE = new THREE.Color('#86bde0'), BELLY = new THREE.Color('#f3f7f9');
+// colours: the player's dolphin by default; other dolphins (rivals, story characters) pass their own
+export const DOLPHIN_COLOURS = { back: '#3a6f9f', side: '#86bde0', belly: '#f3f7f9', fin: '#5f95bf', mouth: '#2e5b82' };
+let BACK = new THREE.Color(), SIDE = new THREE.Color(), BELLY = new THREE.Color();
 const _c = new THREE.Color();
 // countershading by angle around the body (whole quads share a colour, giving clean bands):
 // dark back, light flanks, white belly. Faces are generated as: nose fan, ring quads (2 tris), tail fan.
@@ -102,7 +104,9 @@ function extrude(shape, depth) {
   return g;
 }
 
-export function createDolphinGeometry() {
+export function createDolphinGeometry(colours = DOLPHIN_COLOURS) {
+  const C = { ...DOLPHIN_COLOURS, ...colours };
+  BACK = new THREE.Color(C.back); SIDE = new THREE.Color(C.side); BELLY = new THREE.Color(C.belly);
   const r = rng(3);
   const parts = [part(bodyGeometry(), bodyColor, null, 0.035, r)];
 
@@ -121,7 +125,7 @@ export function createDolphinGeometry() {
   pec.quadraticCurveTo(0.16, -0.08, 0, -0.07);
   pec.lineTo(0, 0.07);
   const pecGeo = extrude(pec, 0.03).applyMatrix4(new THREE.Matrix4().makeRotationX(Math.PI / 2)); // lay flat
-  const pecR = part(pecGeo, (x, y) => (y > -0.16 ? SIDE.getHex() : '#5f95bf'), mat([0.2, -0.14, 0.5], [0, 0, -0.55]), 0.04, r);
+  const pecR = part(pecGeo, (x, y) => (y > -0.16 ? SIDE.getHex() : C.fin), mat([0.2, -0.14, 0.5], [0, 0, -0.55]), 0.04, r);
   parts.push(pecR, mirrorX(pecR));
 
   // tail flukes: one symmetric shape. Shape X -> span, Y -> forwards (negative = back).
@@ -139,7 +143,7 @@ export function createDolphinGeometry() {
   for (const s of [1, -1]) {
     parts.push(part(new THREE.IcosahedronGeometry(0.036, 0), '#14212b', mat([s * 0.17, 0.02, 0.93])));
     parts.push(part(new THREE.IcosahedronGeometry(0.013, 0), '#ffffff', mat([s * 0.19, 0.04, 0.945])));
-    parts.push(part(new THREE.BoxGeometry(0.012, 0.012, 0.2), '#2e5b82', mat([s * 0.08, -0.085, 1.06], [0.12, s * -0.4, 0])));
+    parts.push(part(new THREE.BoxGeometry(0.012, 0.012, 0.2), C.mouth, mat([s * 0.08, -0.085, 1.06], [0.12, s * -0.4, 0])));
   }
   return merge(parts);
 }
@@ -157,10 +161,10 @@ const VERTEX_PATCH = /* glsl */`
   transformed.x += uTurn * (env * 0.55 + head * head * 0.12);
 }`;
 
-export function createDolphin() {
+export function createDolphin(colours) {
   const uniforms = { uPhase: { value: 0 }, uAmp: { value: 0.1 }, uTurn: { value: 0 }, uArch: { value: 0 } };
   const material = makeMaterial({ uniforms, vertexPatch: VERTEX_PATCH, key: 'dolphin' });
-  const mesh = new THREE.Mesh(createDolphinGeometry(), material);
+  const mesh = new THREE.Mesh(createDolphinGeometry(colours), material);
   mesh.name = 'dolphin';
   mesh.frustumCulled = false;
   mesh.rotation.order = 'YXZ';
