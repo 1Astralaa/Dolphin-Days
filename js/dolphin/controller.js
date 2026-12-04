@@ -23,7 +23,7 @@ export class DolphinController {
     this.atSurface = false;
     this.boosting = false;
     this.leapTimer = 0;
-    this.air = { time: 0, maxY: 0, spin: 0 };
+    this.air = { time: 0, maxY: 0, spin: 0, bumps: 0 };
     this.anim = { phase: 0, amp: 0.08, turn: 0, arch: 0, demand: 0.5, kicking: true, bout: 1 };
     // purely visual body motion on top of the steering (head nods, lead into turns, ...).
     // The camera and physics ignore it, so it never affects control.
@@ -168,10 +168,11 @@ export class DolphinController {
 
   launch(f) {
     this.mode = 'air';
+    this.launchPoint = { x: this.pos.x, z: this.pos.z }; // somewhere swimmable, for a respawn
     this.underTime = 0; this.breathTimer = range(Math.random, 5, 9);
     this.vel.x = f.x * this.speed; this.vel.y = f.y * this.speed; this.vel.z = f.z * this.speed;
     this.spinVel = 0;
-    this.air.time = 0; this.air.maxY = this.pos.y; this.air.spin = 0;
+    this.air.time = 0; this.air.maxY = this.pos.y; this.air.spin = 0; this.air.bumps = 0;
     this.leapTimer = 0;
     this.events.push({ type: 'breach', x: this.pos.x, y: 0, z: this.pos.z, power: Math.min(1, this.vel.y / 14) });
   }
@@ -204,20 +205,41 @@ export class DolphinController {
     this.air.time += dt;
     this.air.maxY = Math.max(this.air.maxY, this.pos.y);
 
-    // landed on the beach? bounce back towards the sea
-    // (or in water too shallow to swim in: skid back off it the same way)
+    // landed on dry land: straight back into the sea where the jump started
     const g = groundH(this.pos.x, this.pos.z);
     const surfHere = waveH(this.pos.x, this.pos.z, t);
+    if (g > -0.2 && this.pos.y < g + 0.35) return this.respawn(t);
+    // landed in water too shallow to swim in: skid off it, always towards deeper water
     const shallow = -(C.surfaceDepth + C.floorClearance + 0.5);
-    if ((g > -0.2 && this.pos.y < g + 0.35) || (g > shallow && this.pos.y < surfHere && v.y < 0)) {
-      this.pos.y = Math.max(g + 0.35, surfHere + 0.05);
-      v.x *= -0.4; v.z *= -0.4; v.y = Math.max(Math.abs(v.y) * 0.3, 3);
+    if (g > shallow && this.pos.y < surfHere && v.y < 0) {
+      const gx = groundH(this.pos.x + 1, this.pos.z) - groundH(this.pos.x - 1, this.pos.z);
+      const gz = groundH(this.pos.x, this.pos.z + 1) - groundH(this.pos.x, this.pos.z - 1);
+      if (++this.air.bumps > 3) return this.respawn(t); // still stuck in the shallows: back to the sea
+      const len = Math.hypot(gx, gz) || 1, hs = Math.max(7, Math.hypot(v.x, v.z) * 0.5);
+      v.x = -gx / len * hs; v.z = -gz / len * hs; v.y = Math.max(Math.abs(v.y) * 0.3, 3);
+      this.pos.y = surfHere + 0.05;
       this.events.push({ type: 'bump' });
     }
 
     const surf = waveH(this.pos.x, this.pos.z, t);
     if (this.pos.y < surf && v.y < 0) this.enterWater();
     this.animate(dt, input, prevPitch);
+  }
+
+  // Put the dolphin back in the water at the spot it jumped from, facing out to sea.
+  respawn(t) {
+    const p = this.launchPoint || WORLD.spawn;
+    const surf = waveH(p.x, p.z, t);
+    const floor = groundH(p.x, p.z) + C.floorClearance;
+    this.mode = 'swim';
+    this.pos.x = p.x; this.pos.z = p.z;
+    this.pos.y = Math.max(floor, Math.min(surf - 1.2, (surf + floor) / 2));
+    this.yaw = Math.atan2(p.x, p.z);              // away from the island (it sits at the centre)
+    this.pitch = 0; this.roll = 0; this.rollVel = 0; this.yawRate = 0; this.spinVel = 0;
+    this.speed = C.cruiseSpeed * 0.6;
+    this.vel.x = this.vel.y = this.vel.z = 0;
+    this.leapTimer = 0;
+    this.events.push({ type: 'respawn', x: this.pos.x, z: this.pos.z });
   }
 
   enterWater() {

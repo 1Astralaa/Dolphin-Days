@@ -144,7 +144,15 @@ function frame(now) {
     if (e.type === 'breach') { fx.splash(e.x, e.z, e.power * 0.6, time); input.rumble(e.power * 0.3); }
     if (e.type === 'blow') fx.blow(e.x, e.y, e.z);
     if (e.type === 'splash') { fx.splash(e.x, e.z, e.power, time); fx.bubbleBurst(e.x, -1, e.z, 25); follow.addShake(e.power * 0.6); input.rumble(e.power * 0.8); }
-    if (e.type === 'bump') { follow.addShake(0.5); input.rumble(0.6); }
+    if (e.type === 'bump') { follow.addShake(0.3); input.rumble(0.4); }
+    if (e.type === 'respawn') {
+      // landed on the island: back into the sea where the jump started
+      follow.first = true; input.resetMouse();
+      const f = $('fade'); f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
+      hud.show('Back to the sea!');
+      fx.bubbleBurst(e.x, ctrl.pos.y, e.z, 20);
+      input.rumble(0.5);
+    }
   }
   hud.onEvents(events);
   sound.onEvents(events, playing);

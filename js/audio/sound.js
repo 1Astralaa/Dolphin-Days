@@ -172,7 +172,8 @@ export class Sound {
       }
       if (e.type === 'breach') { S.splash(c, this.water, N, t, e.power * 0.45); S.whoosh(c, this.water, N, t + 0.05); }
       if (e.type === 'blow') S.blow(c, this.water, N, t);
-      if (e.type === 'bump') S.thud(c, this.water, N, t);
+      if (e.type === 'bump') S.slosh(c, this.water, N, t, 0.15);
+      if (e.type === 'respawn') { S.thud(c, this.water, N, t); S.splash(c, this.water, N, t + 0.15, 0.35); }
     }
   }
 

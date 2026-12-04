@@ -3,6 +3,16 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.6.2',
+    date: '2026-12-04',
+    title: 'Beach fix',
+    changes: [
+      'Fixed getting stuck bouncing back and forth after jumping onto the island',
+      'Landing on the island now puts you straight back in the sea where you jumped from',
+      'Landing in water too shallow to swim in skids you out to deeper water',
+    ],
+  },
+  {
     version: '0.6.1',
     date: '2026-12-04',
     title: 'Mouse steering like a controller',

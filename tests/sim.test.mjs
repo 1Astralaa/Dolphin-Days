@@ -231,3 +231,22 @@ test('breathes: a spout after coming up from a dive', () => {
   const { events } = run(c, 8, () => ({ x: 0, y: c.depth > 1 ? 0.35 : 0, boost: false, jump: false }), t);
   assert.ok(events.some((e) => e.type === 'blow'), 'no breath after surfacing');
 });
+
+test('jumping onto the island puts the dolphin straight back in the sea (never stuck)', () => {
+  let respawns = 0;
+  for (let a = 0; a < 24; a++) for (const dist of [50, 54, 58, 63, 68]) {
+    const c = new DolphinController();
+    const ang = a / 24 * Math.PI * 2;
+    c.pos.x = Math.sin(ang) * dist; c.pos.z = Math.cos(ang) * dist; c.pos.y = -1.2;
+    if (groundH(c.pos.x, c.pos.z) > -3) continue;            // start in water deep enough to swim
+    c.yaw = Math.atan2(-c.pos.x, -c.pos.z); c.speed = 14;   // racing straight at the island
+    let air = 0, bumps = 0;
+    run(c, 6, (t) => ({ x: 0, y: 0, boost: true, jump: t < 0.02 }), 0, (cc) => {
+      air = cc.mode === 'air' ? air + DT : 0;
+      assert.ok(air < 3.5, `stuck in the air on the island (angle ${a}, distance ${dist})`);
+    }).events.forEach((e) => { if (e.type === 'respawn') respawns++; if (e.type === 'bump') bumps++; });
+    assert.ok(bumps <= 3 * 2, `too many bumps (${bumps})`);
+    assert.equal(c.mode, 'swim');
+  }
+  assert.ok(respawns > 10, `expected some landings on the island (${respawns})`);
+});

@@ -91,7 +91,8 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
     await new Promise((r) => { let n = 0; const id = setInterval(() => { document.dispatchEvent(new MouseEvent('mousemove', { movementX: 25, movementY: 0 })); if (++n >= 16) { clearInterval(id); r(); } }, 50); });
     const turned = Math.atan2(Math.sin(yaw0 - d.ctrl.yaw), Math.cos(yaw0 - d.ctrl.yaw));
     const stickWhileMoving = d.input.kbm.stick.x;
-    await new Promise((r) => setTimeout(r, 1500)); // stop moving: the stick springs back
+    // stop moving: the stick springs back and the dolphin straightens out (allow for slow headless frames)
+    for (let i = 0; i < 30 && (Math.abs(d.input.kbm.stick.x) > 0.05 || Math.abs(d.ctrl.yawRate) > 0.1); i++) await new Promise((r) => setTimeout(r, 100));
     return { turned, stickWhileMoving, stickAfter: d.input.kbm.stick.x, rateAfter: d.ctrl.yawRate };
   });
   check(look.turned > 0.4 && look.stickWhileMoving > 0.5, `moving the mouse right turns right like a stick (${look.turned.toFixed(2)} rad, stick ${look.stickWhileMoving.toFixed(2)})`);
