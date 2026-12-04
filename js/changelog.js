@@ -3,6 +3,14 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.7.2',
+    date: '2026-12-04',
+    title: 'Home screen icon fix',
+    changes: [
+      'iPhone: the dolphin icon should now stick after adding the game to your home screen (all icons are now solid, with no see-through corners)',
+    ],
+  },
+  {
     version: '0.7.1',
     date: '2026-12-04',
     title: 'Touch spins',
