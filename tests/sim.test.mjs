@@ -270,3 +270,30 @@ test('touch: a diagonal thumb spins as well as a controller stick pushed sideway
   assert.ok(touch > touchOld * 1.4, `better than before (${touchOld.toFixed(1)} -> ${touch.toFixed(1)} rad)`);
   console.log(`  spin in one jump: controller ${(pad / 6.283).toFixed(2)} turns, touch before ${(touchOld / 6.283).toFixed(2)}, touch now ${(touch / 6.283).toFixed(2)}`);
 });
+
+test('mouse aim: the dolphin turns smoothly to where the camera looks, without overshooting', () => {
+  const c = new DolphinController();
+  c.pos.x = 0; c.pos.z = -250; c.pos.y = -6; c.yaw = 0;
+  const aimYaw = -Math.PI / 2; // 90 degrees to the right
+  const inp = { x: 0, y: 0, boost: false, jump: false, throttle: 1, strafe: 0, aimYaw, aimPitch: 0 };
+  let maxOver = 0, flips = 0, prevRate = 0;
+  for (let i = 0; i < 180; i++) {
+    c.update(1 / 60, inp, i / 60);
+    const err = Math.atan2(Math.sin(aimYaw - c.yaw), Math.cos(aimYaw - c.yaw));
+    maxOver = Math.max(maxOver, err);  // positive = turned past the aim
+    if (Math.abs(c.yawRate) > 0.02 && Math.sign(c.yawRate) !== Math.sign(prevRate) && Math.abs(prevRate) > 0.02) flips++;
+    if (Math.abs(c.yawRate) > 0.02) prevRate = c.yawRate;
+  }
+  const err = Math.abs(Math.atan2(Math.sin(aimYaw - c.yaw), Math.cos(aimYaw - c.yaw)));
+  assert.ok(err < 0.02, `lined up with the aim (off by ${err.toFixed(3)} rad)`);
+  assert.ok(maxOver < 0.03, `no overshoot (${maxOver.toFixed(3)} rad)`);
+  assert.equal(flips, 0, 'no wobbling back and forth');
+});
+
+test('mouse aim: looking down dives and looking up climbs', () => {
+  const c = new DolphinController();
+  c.pos.x = 0; c.pos.z = -250; c.pos.y = -8;
+  const run = (pitch) => { for (let i = 0; i < 60; i++) c.update(1 / 60, { x: 0, y: 0, throttle: 1, strafe: 0, aimYaw: c.yaw, aimPitch: pitch }, i / 60); };
+  const y0 = c.pos.y; run(-0.8); assert.ok(c.pos.y < y0 - 2, 'dives');
+  const y1 = c.pos.y; run(0.8); assert.ok(c.pos.y > y1 + 1, 'climbs');
+});

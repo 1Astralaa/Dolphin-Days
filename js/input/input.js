@@ -13,7 +13,7 @@ export class Input {
     this.gamepad = new GamepadInput();
     this.touch = new TouchInput(touchUi);
     this.devices = { kbm: this.kbm, gamepad: this.gamepad, touch: this.touch };
-    this.out = { x: 0, y: 0, boost: false, jump: false, throttle: undefined, strafe: 0, spin: undefined };
+    this.out = { x: 0, y: 0, boost: false, jump: false, throttle: undefined, strafe: 0, spin: undefined, aimYaw: undefined, aimPitch: undefined };
     this.scheme = null;
     this.setScheme(settings.scheme);
     // stop long-press menus on mobile and the right-click menu (right click = jump)
@@ -34,14 +34,18 @@ export class Input {
 
   update(dt) {
     const o = this.out;
-    o.throttle = undefined; o.strafe = 0; o.spin = undefined;
+    o.throttle = undefined; o.strafe = 0; o.spin = undefined; o.aimYaw = o.aimPitch = undefined;
     this.active.read(dt, o);
-    if (this.settings.invertY) o.y = -o.y;
+    if (this.settings.invertY) o.y = -o.y;   // (the mouse aim handles invert itself)
     return o;
   }
 
-  // Centre the mouse's virtual stick (after a restart).
-  resetMouse() { this.kbm.resetStick(); }
+  // Mouse aim: look the way the dolphin faces (after a restart / respawn).
+  resetMouse() { this.kbm.resetAim(); }
+  // Mouse aim: call every frame with the dolphin, before update().
+  follow(ctrl, dt) { if (this.scheme === 'kbm') this.kbm.follow(ctrl, dt); }
+  // The camera follows the mouse aim directly (Mouse & Keyboard only).
+  get aim() { return this.scheme === 'kbm' ? this.kbm.aim : null; }
 
   rumble(strength) { if (this.scheme === 'gamepad') this.gamepad.rumble(Math.min(1, strength)); }
 }

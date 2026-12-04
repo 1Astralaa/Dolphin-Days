@@ -9,7 +9,7 @@ import { SETS, ACHIEVEMENTS } from '../modes/achievements.js';
 
 const HELP = {
   kbm: [
-    ['Mouse', 'steer like a stick (click the game first)'],
+    ['Mouse', 'look around; the dolphin swims where you look (click the game first)'],
     ['W / S', 'swim forward / backward'],
     ['A / D', 'swim sideways · spin in the air'],
     ['Shift / left click', 'boost'],

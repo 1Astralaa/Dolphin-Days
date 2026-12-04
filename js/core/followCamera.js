@@ -1,7 +1,8 @@
 // Third-person orbit camera. Instead of smoothing its position (which makes it cut across the
 // dolphin on fast turns), it smooths ANGLES around a softly-following pivot, so it always swings
 // round the dolphin at a steady distance.
-// The camera eases in behind the dolphin's heading, the same for every control scheme.
+// With a controller or touch the camera eases in behind the dolphin's heading. With the mouse
+// (pass `aim`) it looks exactly where the mouse points, with only a hint of smoothing.
 // It also lags vertically during jumps (so they feel big), widens FOV with speed, never clips into
 // the sea floor / island and never sits exactly on the water line.
 import * as THREE from '../../lib/three.module.min.js';
@@ -24,10 +25,10 @@ export class FollowCamera {
 
   addShake(amount) { this.shake = Math.min(1, this.shake + amount); }
 
-  update(dt, d, t) {
+  update(dt, d, t, aim = null) {
     const inAir = d.mode === 'air';
-    const targetYaw = d.yaw;
-    const targetPitch = inAir ? 0 : d.pitch * 0.5;
+    const targetYaw = aim ? aim.yaw : d.yaw;
+    const targetPitch = aim ? aim.pitch * C.aimPitchFollow : inAir ? 0 : d.pitch * 0.5;
     const targetDist = C.distance + Math.max(0, d.speed) * C.distanceSpeed;
 
     if (this.first) {
@@ -35,8 +36,8 @@ export class FollowCamera {
       this.pivot.set(d.pos.x, d.pos.y, d.pos.z);
     }
     // angles: a gentle "settle in behind"
-    this.yaw = dampAngle(this.yaw, targetYaw, C.yawResponse, dt);
-    this.pitch = damp(this.pitch, targetPitch, C.pitchResponse, dt);
+    this.yaw = dampAngle(this.yaw, targetYaw, aim ? C.aimResponse : C.yawResponse, dt);
+    this.pitch = damp(this.pitch, targetPitch, aim ? C.aimResponse : C.pitchResponse, dt);
     this.dist = damp(this.dist, targetDist, 2.5, dt);
     // pivot: follows the dolphin softly (absorbs bobbing; extra vertical lag in the air)
     this.pivot.x = damp(this.pivot.x, d.pos.x, C.pivotResponse, dt);

@@ -4,7 +4,8 @@
 // Input: { x: -1..1 (right +), y: -1..1 (up +), boost: bool, jump: bool (pressed this frame) }
 // Optional (touch): { spin: -1..1 } replaces x for spinning in the air.
 // Optional (mouse & keyboard): { throttle: -1..1 } W/S forward / back (no key = drift; without it
-// the dolphin always cruises), { strafe: -1..1 } A/D swim sideways (and spin in the air).
+// the dolphin always cruises), { strafe: -1..1 } A/D swim sideways (and spin in the air),
+// { aimYaw, aimPitch } (radians): mouse aim; the dolphin steers towards it instead of using x / y.
 // Frame: yaw 0 faces +Z; forward = (sin yaw cos pitch, sin pitch, cos yaw cos pitch).
 import { DOLPHIN as C, WORLD } from '../config.js';
 import { clamp, damp, dampAngle, lerp, wrapAngle, range, TAU } from '../core/utils.js';
@@ -83,15 +84,26 @@ export class DolphinController {
 
     // steering: tighter turns when slow, wider when fast
     const fast = clamp((this.speed - C.cruiseSpeed) / (C.boostSpeed - C.cruiseSpeed), 0, 1);
-    const targetYawRate = -input.x * lerp(C.turnRate, C.turnRateFast, fast);
-    let pitchTarget = input.y * C.pitchMax;
-    const lean = input.x + this.strafe * 0.5;
-    this.yawRate = damp(this.yawRate, targetYawRate, 8, dt);
+    const maxRate = lerp(C.turnRate, C.turnRateFast, fast);
+    const aiming = input.aimYaw !== undefined;
+    let targetYawRate, pitchTarget, steer;
+    if (aiming) {
+      // mouse aim: turn towards where the camera looks (eases in as it lines up, no overshoot)
+      targetYawRate = clamp(wrapAngle(input.aimYaw - this.yaw) * C.aimGain, -maxRate * 1.25, maxRate * 1.25);
+      pitchTarget = clamp(input.aimPitch, -C.pitchMax, C.pitchMax);
+      steer = clamp(-targetYawRate / maxRate, -1, 1);
+    } else {
+      targetYawRate = -input.x * maxRate;
+      pitchTarget = input.y * C.pitchMax;
+      steer = input.x;
+    }
+    const lean = steer + this.strafe * 0.5;
+    this.yawRate = damp(this.yawRate, targetYawRate, aiming ? C.aimTurnResponse : 8, dt);
     this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
 
     if (leaping) pitchTarget = Math.max(pitchTarget, C.leapPitch);
     const prevPitch = this.pitch;
-    this.pitch = damp(this.pitch, pitchTarget, leaping ? 7 : C.pitchResponse, dt);
+    this.pitch = damp(this.pitch, pitchTarget, leaping ? 7 : aiming ? C.aimPitchResponse : C.pitchResponse, dt);
 
     // bank into turns (a soft spring: leans in, overshoots a touch and settles, like a real body),
     // and settle any leftover spin from a jump
@@ -181,6 +193,7 @@ export class DolphinController {
   // ---------------- airborne ----------------
   fly(dt, input, t) {
     // spin / air steering: mouse or stick, or A / D; touch sends a dedicated, stronger `spin`
+    // (with mouse aim, A / D spin: moving the mouse just looks around)
     const sx = clamp((input.spin ?? input.x) + (input.strafe || 0), -1, 1);
     const v = this.vel;
     v.y -= C.gravity * dt;

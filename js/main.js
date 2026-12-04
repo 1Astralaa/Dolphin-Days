@@ -230,6 +230,7 @@ function frame(now) {
   else if (state === 'playing' && input.gamepad.pressed('START')) pause();
 
   const playing = state === 'playing';
+  if (playing) input.follow(ctrl, dt);
   let inp = playing ? input.update(dt) : idleInput;
   if (run && playing && run.inputLocked) inp = holdInput;              // waiting for GO
   if (run && run.state === 'done') inp = idleInput;                     // race over: cruise along
@@ -289,7 +290,7 @@ function frame(now) {
   sound.onEvents(events, playing);
 
   dolphin.sync(ctrl);
-  if (!debug.freeCam) follow.update(dt, ctrl, time);
+  if (!debug.freeCam) follow.update(dt, ctrl, time, state === 'title' ? null : input.aim);
   world.update(dt, time, camera, ctrl.pos);
   if (run) chalView.update(dt, time, camera);
   shells.group.visible = !run;

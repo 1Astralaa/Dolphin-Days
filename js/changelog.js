@@ -3,6 +3,17 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.11.0',
+    date: '2026-12-04',
+    title: 'Smooth mouse controls',
+    changes: [
+      'Mouse & Keyboard now uses mouse aim, like most third-person games: the mouse turns the camera directly, and the dolphin swims where you look',
+      'No more jitter: the view follows the mouse 1:1 and the dolphin turns smoothly to line up, without wobbling',
+      'Stop moving the mouse and the dolphin keeps going that way (it no longer springs back)',
+      'Look down to dive, look up to climb; A / D spin in the air',
+    ],
+  },
+  {
     version: '0.10.1',
     date: '2026-12-04',
     title: 'Easier What\'s new',

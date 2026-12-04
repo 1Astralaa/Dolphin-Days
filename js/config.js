@@ -17,6 +17,9 @@ export const DOLPHIN = {
   turnRateFast: 1.45,    // rad/s at boost speed (wider arcs when fast)
   pitchMax: 1.15,        // max nose up/down angle underwater (rad, ~66°)
   pitchResponse: 3.2,    // how quickly the nose follows the stick
+  aimGain: 3.5,            // mouse aim: turn rate per radian between heading and aim (with the turn smoothing, settles without overshoot)
+  aimTurnResponse: 14,   // mouse aim: how quickly the turn rate follows (with aimGain = this / 4 the turn is critically damped: fast, no wobble)
+  aimPitchResponse: 5,   // mouse aim: how quickly the nose follows the aim up / down
   bankMax: 0.75,         // visual roll into turns (rad)
   rollSpring: 38,        // how the dolphin leans into turns: spring strength...
   rollDamping: 8.6,      // ...and damping (lower = more overshoot / wobble)
@@ -48,6 +51,8 @@ export const CAMERA = {
   pivotResponse: 9,      // how tightly the camera's centre follows the dolphin
   yawResponse: 3.2,      // stick / touch: how quickly the camera settles in behind the dolphin
   pitchResponse: 3,
+  aimResponse: 22,       // mouse: the view follows the mouse almost 1:1 (just smooths uneven mouse updates)
+  aimPitchFollow: 0.75,  // mouse: how much of the aim's up / down tilt the view shows
   airYResponse: 2.6,     // vertical lag while airborne (makes jumps feel bigger)
   fov: 62,
   fovSpeed: 0.55,        // extra FOV per m/s

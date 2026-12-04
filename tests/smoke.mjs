@@ -108,16 +108,18 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   const look = await dd(page, async () => {
     const d = window.__dd, k = d.input.kbm; k.locked = true; document.body.classList.add('locked');
     const yaw0 = d.ctrl.yaw;
-    // move the mouse right steadily for 0.8 s, like pushing a stick right
+    const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    // move the mouse right 400 px over 0.8 s
     await new Promise((r) => { let n = 0; const id = setInterval(() => { document.dispatchEvent(new MouseEvent('mousemove', { movementX: 25, movementY: 0 })); if (++n >= 16) { clearInterval(id); r(); } }, 50); });
-    const turned = Math.atan2(Math.sin(yaw0 - d.ctrl.yaw), Math.cos(yaw0 - d.ctrl.yaw));
-    const stickWhileMoving = d.input.kbm.stick.x;
-    // stop moving: the stick springs back and the dolphin straightens out (allow for slow headless frames)
-    for (let i = 0; i < 30 && (Math.abs(d.input.kbm.stick.x) > 0.05 || Math.abs(d.ctrl.yawRate) > 0.1); i++) await new Promise((r) => setTimeout(r, 100));
-    return { turned, stickWhileMoving, stickAfter: d.input.kbm.stick.x, rateAfter: d.ctrl.yawRate };
+    const aimTurn = wrap(yaw0 - k.aim.yaw);
+    await new Promise((r) => setTimeout(r, 150));
+    const camLag = Math.abs(wrap(d.follow.yaw - k.aim.yaw));
+    // stop moving: the dolphin finishes turning to face where the camera looks, and stops turning
+    for (let i = 0; i < 40 && (Math.abs(wrap(d.ctrl.yaw - k.aim.yaw)) > 0.03 || Math.abs(d.ctrl.yawRate) > 0.05); i++) await new Promise((r) => setTimeout(r, 100));
+    return { aimTurn, camLag, turned: wrap(yaw0 - d.ctrl.yaw), off: Math.abs(wrap(d.ctrl.yaw - k.aim.yaw)), rateAfter: d.ctrl.yawRate };
   });
-  check(look.turned > 0.4 && look.stickWhileMoving > 0.5, `moving the mouse right turns right like a stick (${look.turned.toFixed(2)} rad, stick ${look.stickWhileMoving.toFixed(2)})`);
-  check(Math.abs(look.stickAfter) < 0.05 && Math.abs(look.rateAfter) < 0.1, `stopping the mouse straightens out (stick ${look.stickAfter.toFixed(2)}, turn ${look.rateAfter.toFixed(2)})`);
+  check(look.aimTurn > 0.8 && look.camLag < 0.05, `moving the mouse right turns the view right, 1:1 (${look.aimTurn.toFixed(2)} rad, camera ${look.camLag.toFixed(3)} rad behind)`);
+  check(look.turned > 0.8 && look.off < 0.03 && Math.abs(look.rateAfter) < 0.05, `the dolphin turns to face where the camera looks, then holds steady (turned ${look.turned.toFixed(2)} rad, off by ${look.off.toFixed(3)})`);
 
   // W swims forward, releasing drifts to a stop (poll: headless frame rates vary a lot)
   const until = (fn, ms) => page.waitForFunction(fn, null, { timeout: ms, polling: 100 }).then(() => true, () => false);
