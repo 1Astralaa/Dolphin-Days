@@ -105,7 +105,7 @@ export class Menu {
 
   primaryButton() {
     const v = this.root.dataset.view;
-    if (v === 'news') return this.q('#newsBack');
+    if (v === 'news') return (this.newsSel == null && this.q('#newsList button')) || this.q('#newsBack');
     if (v === 'credits') return this.q('#creditsBack');
     if (v === 'modes') return this.q('#freeBtn');
     if (v === 'challenges') return this.q('#chalList button') || this.q('#chalBack');
@@ -117,21 +117,43 @@ export class Menu {
   }
 
   // ---------- "What's new" (changelog) ----------
+  // The changelog: a list of updates to pick from; picking one shows what changed in it.
   buildNews() {
     const list = this.q('#newsList');
     list.textContent = '';
-    for (const e of CHANGELOG) {
-      const div = document.createElement('div'); div.className = 'entry';
-      const h = document.createElement('h3');
-      const v = document.createElement('span'); v.className = 'ver'; v.textContent = `v${e.version}`;
-      h.append(v, e.title);
-      const d = document.createElement('div'); d.className = 'date';
-      d.textContent = new Date(`${e.date}T12:00:00Z`).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-      const ul = document.createElement('ul');
-      for (const c of e.changes) { const li = document.createElement('li'); li.textContent = c; ul.append(li); }
-      div.append(h, d, ul);
-      list.append(div);
+    list.scrollTop = 0;
+    const date = (e) => new Date(`${e.date}T12:00:00Z`).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+    const e = CHANGELOG[this.newsSel];
+    list.classList.toggle('detail', !!e);
+    if (!e) {
+      CHANGELOG.forEach((c, i) => {
+        const b = document.createElement('button');
+        b.className = 'news-item';
+        b.dataset.i = i;
+        const v = document.createElement('span'); v.className = 'ver'; v.textContent = `v${c.version}`;
+        const t = document.createElement('span'); t.className = 't'; t.textContent = c.title;
+        const d = document.createElement('span'); d.className = 'date'; d.textContent = date(c);
+        b.append(v, t, d);
+        if (i === 0) { const n = document.createElement('span'); n.className = 'latest'; n.textContent = 'Latest'; b.append(n); }
+        b.addEventListener('click', () => this.openNewsEntry(i));
+        list.append(b);
+      });
+      return;
     }
+    const div = document.createElement('div'); div.className = 'entry';
+    const h = document.createElement('h3');
+    const v = document.createElement('span'); v.className = 'ver'; v.textContent = `v${e.version}`;
+    h.append(v, e.title);
+    const d = document.createElement('div'); d.className = 'date'; d.textContent = date(e);
+    const ul = document.createElement('ul');
+    for (const c of e.changes) { const li = document.createElement('li'); li.textContent = c; ul.append(li); }
+    div.append(h, d, ul);
+    list.append(div);
+  }
+  openNewsEntry(i) {
+    this.newsSel = i;
+    this.buildNews();
+    if (this.input.gamepad.connected) this.focus(this.q('#newsBack'));
   }
   buildCredits() {
     const el = this.q('#creditsList');
@@ -199,7 +221,8 @@ export class Menu {
         const p = document.createElement('small'); p.textContent = `${fmt(v)} / ${goalTxt}`;
         const bar = document.createElement('div'); bar.className = 'bar';
         const fill = document.createElement('div'); fill.style.width = `${Math.round(v / a.goal * 100)}%`; bar.append(fill);
-        d.lastChild.append(p, bar);
+        const row = document.createElement('div'); row.className = 'prog'; row.append(p, bar);
+        d.lastChild.append(row);
       }
       list.append(d);
     }
@@ -282,14 +305,22 @@ export class Menu {
   }
   openNews() {
     this.root.dataset.view = 'news';
-    this.q('#newsList').scrollTop = 0;
+    this.newsSel = null; this.buildNews();
     if (this.settings.seenVersion !== GAME_VERSION) { this.settings.seenVersion = GAME_VERSION; this.save(); }
     this.render();
-    if (this.input.gamepad.connected) this.focus(this.q('#newsBack'));
+    if (this.input.gamepad.connected) this.focus(this.q('#newsList button') || this.q('#newsBack'));
   }
   // Go back one screen.
   back() {
     const from = this.root.dataset.view;
+    if (from === 'news' && this.newsSel != null) {   // an update's details -> the list of updates
+      const i = this.newsSel;
+      this.newsSel = null; this.buildNews();
+      const b = this.q(`#newsList [data-i="${i}"]`);
+      b?.scrollIntoView({ block: 'nearest' });
+      if (this.input.gamepad.connected) this.focus(b);
+      return;
+    }
     if (from === 'results') { this.cb.onMainMenu(); this.openChallenges(); return; }
     this.root.dataset.view = from === 'challenges' ? 'modes' : 'main';
     this.render();
@@ -379,7 +410,7 @@ export class Menu {
         continue;
       }
       if (cur < 0) { this.focus(this.primaryButton()); cur = list.indexOf(this.primaryButton()); continue; }
-      if ((this.root.dataset.view === 'news' || this.root.dataset.view === 'credits') && (ev === 'up' || ev === 'down')) {
+      if (((this.root.dataset.view === 'news' && this.newsSel != null) || this.root.dataset.view === 'credits') && (ev === 'up' || ev === 'down')) {
         this.q(this.root.dataset.view === 'news' ? '#newsList' : '#creditsList').scrollBy({ top: ev === 'up' ? -120 : 120, behavior: 'smooth' });
         continue;
       }

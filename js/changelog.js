@@ -3,6 +3,15 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.10.1',
+    date: '2026-12-04',
+    title: 'Easier What\'s new',
+    changes: [
+      'What\'s new is now a list of updates: tap one to see what changed in it',
+      'Achievement cards are a little smaller on phones, with the progress shown beside its bar',
+    ],
+  },
+  {
     version: '0.10.0',
     date: '2026-12-04',
     title: 'Achievements',

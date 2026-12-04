@@ -68,7 +68,7 @@ Click the game once to capture the mouse; Esc releases it and opens the menu. Th
 
 ## What's new (changelog)
 
-Both the start screen and the pause menu have a **What's new** button listing every update. A **NEW** badge shows until the player opens it.
+Both the start screen and the pause menu have a **What's new** button listing every update. Tap an update to see what changed in it. A **NEW** badge shows until the player opens it.
 
 To record an update, add an entry at the top of `js/changelog.js`:
 

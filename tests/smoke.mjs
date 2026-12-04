@@ -83,9 +83,14 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   check((await page.textContent('#version')).startsWith('v0.'), `menu shows the game version (${await page.textContent('#version')})`);
   await page.click('#newsBtn');
   await wait(300);
-  const entries = await page.locator('#newsList .entry').count();
-  check(entries >= 3 && await page.isVisible('#newsBack') && !(await page.isVisible('#playBtn')), `changelog opens with ${entries} updates`);
+  const entries = await page.locator('#newsList .news-item').count();
+  check(entries >= 3 && await page.isVisible('#newsBack') && !(await page.isVisible('#playBtn')), `changelog opens with a list of ${entries} updates to pick from`);
   await shot('01b-whats-new');
+  await page.click('#newsList .news-item >> nth=1');
+  check(await page.locator('#newsList .entry li').count() >= 2 && await page.locator('#newsList .news-item').count() === 0, 'picking an update shows what changed in it');
+  await shot('01b-whats-new-entry');
+  await page.click('#newsBack');
+  check(await page.locator('#newsList .news-item').count() === entries, 'Back returns to the list of updates');
   await page.click('#newsBack');
   check(await page.isVisible('#playBtn') && !(await page.isVisible('#newsBadge')), 'Back returns to the menu and the NEW badge is cleared');
 
