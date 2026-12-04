@@ -9,7 +9,7 @@
 // Frame: yaw 0 faces +Z; forward = (sin yaw cos pitch, sin pitch, cos yaw cos pitch).
 import { DOLPHIN as C, WORLD } from '../config.js';
 import { clamp, damp, dampAngle, lerp, wrapAngle, range, TAU } from '../core/utils.js';
-import { groundH, waveH } from '../world/heights.js';
+import { groundH, waveH, mapLimit } from '../world/heights.js';
 
 export class DolphinController {
   constructor() { this.reset(); }
@@ -121,6 +121,14 @@ export class DolphinController {
       const side = this.strafe * C.strafeSpeed * dt;
       nx += -Math.cos(this.yaw) * side; nz += Math.sin(this.yaw) * side;
     }
+    // an ocean current carries you along (Story mode), and gently lines you up with it
+    const fl = input.flow;
+    this.inFlow = !!(fl && (fl.x || fl.z));
+    if (this.inFlow) {
+      nx += fl.x * dt; ny += fl.y * dt; nz += fl.z * dt;
+      const k = Math.hypot(fl.x, fl.z) / 13;
+      if (!aiming) this.yaw = dampAngle(this.yaw, Math.atan2(fl.x, fl.z), 0.8 * k, dt);
+    }
     this.forced = false;
 
     // shallow water / land: the dolphin can't swim there; slide along and turn away
@@ -148,8 +156,9 @@ export class DolphinController {
 
     // soft world boundary: turn back towards the island
     const dist = Math.hypot(nx, nz);
-    if (dist > C.worldRadius) {
-      this.yaw = dampAngle(this.yaw, Math.atan2(-nx, -nz), clamp((dist - C.worldRadius) / 15, 0.3, 4), dt);
+    const limit = mapLimit();
+    if (dist > limit) {
+      this.yaw = dampAngle(this.yaw, Math.atan2(-nx, -nz), clamp((dist - limit) / 15, 0.3, 4), dt);
       this.forced = true;
     }
 

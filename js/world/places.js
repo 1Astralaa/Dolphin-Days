@@ -24,7 +24,7 @@ function pickWeighted(r, list) {
 }
 
 // A collection of parts for one place: static, swaying sea plants, swaying land plants.
-class Place {
+export class Place {
   constructor(id, x, z, { far = 330, always = false } = {}) {
     this.id = id; this.x = x; this.z = z; this.far = far; this.always = always;
     this.solid = []; this.sea = []; this.veg = []; this.solid2 = [];
@@ -42,7 +42,7 @@ class Place {
 }
 
 // ---------- island dressing ----------
-function dressIsland(P, isle, r, { palms = 10, bushes = 14, flowers = 20, grass = 150, rocks = 10 }) {
+export function dressIsland(P, isle, r, { palms = 10, bushes = 14, flowers = 20, grass = 150, rocks = 10 }) {
   const spot = (maxT) => {
     for (let k = 0; k < 40; k++) {
       const a = r() * TAU, d = Math.sqrt(r()) * isle.r * 1.1, x = isle.x + Math.cos(a) * d, z = isle.z + Math.sin(a) * d;
@@ -66,7 +66,7 @@ function dressIsland(P, isle, r, { palms = 10, bushes = 14, flowers = 20, grass 
 }
 
 // corals, weeds and sea fans on a reef around (cx, cz)
-function reefAround(P, r, cx, cz, rMin, rMax, tries, { minDepth = 1.6, maxDepth = 30, density = 1 } = {}) {
+export function reefAround(P, r, cx, cz, rMin, rMax, tries, { minDepth = 1.6, maxDepth = 30, density = 1 } = {}) {
   for (let i = 0; i < tries; i++) {
     const a = r() * TAU, d = range(r, rMin, rMax), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
     const h = groundH(x, z);
@@ -79,7 +79,7 @@ function reefAround(P, r, cx, cz, rMin, rMax, tries, { minDepth = 1.6, maxDepth 
     else P.put(P.sea, R.anemone(r), x, z, { rot: r() * TAU, dy: -0.1 });
   }
 }
-function seagrass(P, r, cx, cz, rad, n) {
+export function seagrass(P, r, cx, cz, rad, n) {
   for (let i = 0; i < n; i++) {
     const a = r() * TAU, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
     if (groundH(x, z) > -1.5) continue;
@@ -204,7 +204,7 @@ function blueHole(r) {
 }
 
 // ---------- Old Shipwreck ----------
-function hullGeometry(L, W, D) {
+export function hullGeometry(L, W, D) {
   // a U-shaped hull lofted along z, open at the top; bow at +z
   const stations = 9, ring = 7, rings = [];
   for (let i = 0; i <= stations; i++) {
@@ -349,7 +349,11 @@ function openSea(r) {
 
 export function createPlaces() {
   const r = rng(2024);
-  const places = [turtleCove(r), lighthouse(r), archRock(r), blueHole(r), shipwreck(r), sunkenRuins(r), kelpForest(r), ...openSea(r)];
+  return finishPlaces([turtleCove(r), lighthouse(r), archRock(r), blueHole(r), shipwreck(r), sunkenRuins(r), kelpForest(r), ...openSea(r)]);
+}
+
+// Merge each place's parts into a few meshes; far-away underwater places are hidden.
+export function finishPlaces(places) {
   // islands are seen from afar; the reefs around them only when you're near
   for (const P of [...places]) if (P.water) places.push(P.water);
   const solid = makeMaterial(), solid2 = makeMaterial({ side: THREE.DoubleSide });

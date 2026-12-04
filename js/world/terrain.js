@@ -8,7 +8,9 @@ import { groundH } from './heights.js';
 import { makeMaterial } from './materials.js';
 import { clamp, noise2 } from '../core/utils.js';
 
-const TILE = 100, INNER = 600, FAR = 1700, BLOCK = 300;
+// Free Swim's archipelago; Story mode's atoll passes its own sizes (see createTerrain)
+const MAIN = { TILE: 100, INNER: 600, FAR: 1700, BLOCK: 300, BIG: 275 };
+let TILE, INNER, FAR, BLOCK;
 
 const C = (hex) => new THREE.Color(hex);
 const PAL = {
@@ -32,7 +34,7 @@ function faceColor(out, cx, cy, cz, ny) {
   return out;
 }
 
-// How finely to build the tile with corner (x0, z0) and size S.
+// How finely to build the tile with corner (x0, z0) and size S (the archipelago).
 function detailFor(x0, z0, S) {
   if (Math.abs(x0 + S / 2) > INNER || Math.abs(z0 + S / 2) > INNER) return 4;
   let lo = Infinity, hi = -Infinity;
@@ -48,7 +50,24 @@ function detailFor(x0, z0, S) {
   return 8;                                // open sand: 12.5 m
 }
 
-export function createTerrain() {
+// The atoll: half-size tiles, so the same number of segments gives twice the detail.
+export function atollDetail(x0, z0, S) {
+  if (Math.abs(x0 + S / 2) > INNER || Math.abs(z0 + S / 2) > INNER) return 4;
+  let lo = Infinity, hi = -Infinity;
+  for (let j = 0; j <= 6; j++) for (let i = 0; i <= 6; i++) {
+    const h = groundH(x0 + i / 6 * S, z0 + j / 6 * S);
+    lo = Math.min(lo, h); hi = Math.max(hi, h);
+  }
+  if (hi > -1) return 20;                  // islands and beaches: 2.5 m
+  if (hi > -8) return 14;                  // reef rim, Home Reef, Coral Garden: ~3.5 m
+  if (hi - lo > 8) return 10;              // slopes down to the open sea: 5 m
+  return 6;                                // lagoon and ocean floor: ~8 m
+}
+
+export function createTerrain(opts = {}) {
+  const O = { ...MAIN, detail: detailFor, ...opts };
+  ({ TILE, INNER, FAR, BLOCK } = O);
+  const detailOf = O.detail;
   const blocks = new Map();
   const c = new THREE.Color(), a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3();
   // detail of every tile first, so skirts are only added where neighbours differ
@@ -56,7 +75,7 @@ export function createTerrain() {
   const keyOf = (x0, z0, S) => `${Math.round(x0)},${Math.round(z0)},${S}`;
   const detailAt = (x0, z0, S) => {
     const k = keyOf(x0, z0, S);
-    if (!detail.has(k)) detail.set(k, detailFor(x0, z0, S));
+    if (!detail.has(k)) detail.set(k, detailOf(x0, z0, S));
     return detail.get(k);
   };
   const addTile = (x0, z0, S) => {
@@ -102,7 +121,7 @@ export function createTerrain() {
   };
   for (let z = -INNER; z < INNER; z += TILE) for (let x = -INNER; x < INNER; x += TILE) addTile(x, z, TILE);
   // beyond the map: big, coarse tiles out to the horizon
-  const BIG = 275;
+  const BIG = O.BIG;
   for (let z = -FAR + 50; z < FAR - 50; z += BIG) for (let x = -FAR + 50; x < FAR - 50; x += BIG) {
     if (x + BIG > -INNER && x < INNER && z + BIG > -INNER && z < INNER) {
       // overlaps the detailed area: fill only the parts outside it with smaller tiles

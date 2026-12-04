@@ -186,8 +186,8 @@ function fishGeometry() {
   return g;
 }
 
-function createFish(r) {
-  const SCHOOLS = 7, PER = 14, COUNT = SCHOOLS * PER;
+export function createFish(r, { schools: SCHOOLS = 7, minD = 60, maxD = 140 } = {}) {
+  const PER = 14, COUNT = SCHOOLS * PER;
   const mesh = new THREE.InstancedMesh(fishGeometry(), makeMaterial({ sway: 0.1, swaySpeed: 14, side: THREE.DoubleSide }), COUNT);
   mesh.frustumCulled = false;
   const schools = [];
@@ -196,7 +196,7 @@ function createFish(r) {
   for (let s = 0; s < SCHOOLS; s++) {
     let x = 0, z = 0;
     for (let k = 0; k < 50; k++) {
-      const a = r() * TAU, d = range(r, 60, 140);
+      const a = r() * TAU, d = range(r, minD, maxD);
       x = Math.cos(a) * d; z = Math.sin(a) * d;
       if (reefAmount(x, z) > 0.5) break;
     }

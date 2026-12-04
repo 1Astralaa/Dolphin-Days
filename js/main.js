@@ -19,6 +19,8 @@ import { ChallengeView } from './modes/challengeView.js';
 import { Explore, loadExplore, SHELLS } from './modes/explore.js';
 import { ShellsView } from './modes/exploreView.js';
 import { StoryRun, CHAPTERS, loadStory, saveStory } from './modes/story.js';
+import { CURRENTS } from './modes/storyFeatures.js';
+import { ATOLL } from './world/storyMap.js';
 import { StoryView } from './modes/storyView.js';
 
 const $ = (id) => document.getElementById(id);
@@ -84,7 +86,7 @@ const storySave = loadStory();
 const storyView = new StoryView(scene, {
   panel: $('story'), chap: $('storyChap'), obj: $('storyObj'), arrow: $('storyArrow'), dist: $('storyDist'), tags: $('tags'),
   talk: $('talk'), face: document.querySelector('#talk .face'), who: document.querySelector('#talk .who'), text: document.querySelector('#talk .text'), more: document.querySelector('#talk .more'),
-  prompt: $('namePrompt'), nameInput: $('nameInput'), ideas: $('nameIdeas'), nameOk: $('nameOk'), card: $('chapterCard'),
+  prompt: $('namePrompt'), nameInput: $('nameInput'), ideas: $('nameIdeas'), nameOk: $('nameOk'), card: $('chapterCard'), sparkles: $('hudSparkles'),
 });
 let story = null, storyEndTimer = 0, talkShownAt = 0;
 // tap / Space / A / Enter: show the whole line, or go on to the next one
@@ -175,11 +177,12 @@ function startChallenge(id) {
   begin();
 }
 function endChallenge() { run = null; chalView.clear(); endStory(); }
-function endStory() { story = null; storyView.clear(); storyEndTimer = 0; }
+function endStory() { story = null; storyView.clear(); storyEndTimer = 0; world.setMap('main'); }
 function startStory(i) {
   if (!CHAPTERS[i]) return;
   if (state === 'paused' || state === 'results') leaveToTitle();
   endChallenge();
+  world.setMap('story');   // Coral Atoll, the story's own map
   story = new StoryRun(i, storySave);
   ctrl.reset();
   const st = story.start;
@@ -201,6 +204,24 @@ function handleStoryEvents(events) {
     if (e.type === 'pearl') { sound.ui('shell'); fx.bubbleBurst(e.x, Math.min(e.y, -0.3), e.z, 18); hud.show(`Pearl ${e.count} / ${e.total}`); input.rumble(0.25); }
     if (e.type === 'found') { sound.ui('shell'); fx.bubbleBurst(e.x, Math.min(e.y, -0.3), e.z, 14); hud.show(`Hatchling ${e.count} / ${e.total}`); input.rumble(0.25); }
     if (e.type === 'arch') sound.ui('trick');
+    if (e.type === 'sparkle') {
+      sound.sparkle(e.streak);
+      if (e.streak >= 5 && e.streak % 5 === 0) hud.show(`${e.streak} sparkles in a row!`, e.streak >= 10);
+    }
+    if (e.type === 'ride') { sound.ui('go'); hud.show('Wheee!'); input.rumble(0.3); }
+    if (e.type === 'copied') { sound.ui('trick'); hud.show(e.round === e.total ? 'Perfect copy!' : 'Copied it!', e.round === e.total); }
+    if (e.type === 'tryAgain') hud.show(e.text);
+    if (e.type === 'tag') { sound.ui('ring'); fx.bubbleBurst(e.x, Math.min(e.y, -0.5), e.z, 16); hud.show(`Tag! ${e.count} / ${e.total}`, e.count === e.total); input.rumble(0.3); }
+    if (e.type === 'clam') {
+      sound.ui('pop'); fx.bubbleBurst(e.x, e.y, e.z, 10);
+      if (e.pearl) { sound.ui('shell'); hud.show(`A pearl! ${e.count} / ${e.total}`); input.rumble(0.25); } else hud.show('Empty... try another!');
+    }
+    if (e.type === 'knot') { sound.ui('ring'); fx.bubbleBurst(e.x, e.y, e.z, 14); hud.show(`Snip! ${e.count} / ${e.total}`); input.rumble(0.3); }
+    if (e.type === 'freed') sound.ui('discover');
+    if (e.type === 'gnashSpotted') { sound.ui('uhoh'); hud.show('Gnash spotted you!', true); follow.addShake(0.25); input.rumble(0.4); }
+    if (e.type === 'gnashLost') { sound.ui('phew'); hud.show('Phew! He lost you.'); }
+    if (e.type === 'gnashBump') { sound.ui('uhoh'); hud.show('Bump! A hatchling swam off!', true); follow.addShake(0.9); input.rumble(0.8); fx.bubbleBurst(e.x, e.y, e.z, 30); }
+    if (e.type === 'npcSplash') fx.splash(e.x, e.z, 0.7, time);
     if (e.type === 'met') ach.max('storyFriends', ['shelly', 'rio', 'zip'].every((id) => storySave.met.includes(id)) ? 1 : 0);
     if (e.type === 'chapterDone') onChapterDone(e.index);
   }
@@ -290,7 +311,14 @@ function showResults() {
 
 const menu = new Menu($('menu'), {
   input, settings, sound, progress, onPlay: start, achievements: ach, achContext: achCtx,
-  mapInfo: () => ({ explore, pos: ctrl.pos, yaw: ctrl.yaw, shellTotal: SHELLS.length }), onResume: resume, onRestart: restart, onMainMenu: toMainMenu,
+  mapInfo: () => ({
+    explore, pos: ctrl.pos, yaw: ctrl.yaw, shellTotal: SHELLS.length,
+    story: story && {
+      radius: 230, currents: CURRENTS, target: story.target,
+      places: Object.values(ATOLL).filter((p) => p.name !== 'Rio\'s Rock'),
+      info: `Coral Atoll  ·  \u2728 ${story.sparkles.count} sparkles  ·  ride the dotted currents!`,
+    },
+  }), onResume: resume, onRestart: restart, onMainMenu: toMainMenu,
   onFreeSwim: startFree, onChallenge: startChallenge, story: storySave, onStory: startStory,
   onStoryEndFree: () => { leaveToTitle(); startFree(); },
 });
@@ -331,6 +359,7 @@ function frame(now) {
     if (story.dialog && inp.jump) storyAdvance();                       // jump / A / the touch jump button continue a conversation
     if (storyView.prompting) storyView.pollPad(input.gamepad);
     if (story.inputLocked || story.state === 'done') inp = holdInput;   // stay put while talking
+    else if (ctrl.mode === 'swim') inp = { ...inp, flow: story.flow(ctrl.pos) }; // currents carry you along
   }
   const events = debug.paused || state === 'paused' ? [] : ctrl.update(dt, inp, time);
   for (const e of events) {

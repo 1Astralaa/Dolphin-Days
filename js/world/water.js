@@ -2,16 +2,16 @@
 // deep blue), shoreline foam, sun glints, fresnel sky reflection, and a separate look from
 // below (bright "Snell's window" overhead, mirror-like teal at grazing angles).
 import * as THREE from '../../lib/three.module.min.js';
-import { groundH, WAVE_GLSL } from './heights.js';
+import { groundH, WAVE_GLSL, mapInfo } from './heights.js';
 import { SHARED } from './materials.js';
 
 const SEGS = 120, DENSE = 240, FAR = 2400;
-const MAP = 640, MAP_RES = 512;           // depth map: covers -MAP..MAP in x and z
+const MAP_RES = 512;                      // depth map resolution (it covers the active map's extent)
 const CELL = DENSE / (SEGS * 0.85 / 2);   // size of the fine grid squares (the mesh snaps to these)
 
 // Water depth over the map as a texture, so the shallows, foam and deep colours are crisp
 // wherever the dolphin swims (the mesh itself follows the camera).
-function depthTexture() {
+function depthTexture(MAP) {
   const data = new Uint8Array(MAP_RES * MAP_RES * 4);
   for (let j = 0; j < MAP_RES; j++) for (let i = 0; i < MAP_RES; i++) {
     const x = (i + 0.5) / MAP_RES * MAP * 2 - MAP, z = (j + 0.5) / MAP_RES * MAP * 2 - MAP;
@@ -50,10 +50,11 @@ const fragmentShader = /* glsl */`
 uniform float uTime;
 uniform vec3 uShallow, uMid, uDeep, uAbyss, uSky, uSun, uUnder, uWindow, uSunDir;
 uniform sampler2D uDepthMap;
+uniform float uMapExtent;
 varying vec3 vWorld;
 // water depth under a point, from the depth map (stored as sqrt(depth / 60) for detail near shore)
 float depthAt(vec2 p) {
-  vec2 uv = (p + ${MAP.toFixed(1)}) / ${(MAP * 2).toFixed(1)};
+  vec2 uv = (p + uMapExtent) / (2.0 * uMapExtent);
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 40.0;
   float e = texture2D(uDepthMap, uv).r;
   return e * e * 60.0;
@@ -109,7 +110,8 @@ export function createWater() {
   const C = (h) => new THREE.Color(h);
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     uShallow: { value: C('#6ff5e4') }, uMid: { value: C('#19c6d1') }, uDeep: { value: C('#0b78b8') }, uAbyss: { value: C('#063f86') },
-    uDepthMap: { value: depthTexture() },
+    uDepthMap: { value: null },
+    uMapExtent: { value: 640 },
     uSky: { value: C('#d6f6ff') }, uSun: { value: C('#fff6dc') },
     uUnder: { value: C('#0f8fb0') }, uWindow: { value: C('#c8fbff') },
   }]);
@@ -128,5 +130,14 @@ export function createWater() {
     mesh.position.x = Math.round(camera.position.x / CELL) * CELL;
     mesh.position.z = Math.round(camera.position.z / CELL) * CELL;
   };
+  // each map has its own depth texture, made the first time it's needed
+  const maps = new Map();
+  mesh.userData.useMap = () => {
+    const m = mapInfo();
+    if (!maps.has(m.id)) maps.set(m.id, depthTexture(m.extent));
+    mesh.material.uniforms.uDepthMap.value = maps.get(m.id);
+    mesh.material.uniforms.uMapExtent.value = m.extent;
+  };
+  mesh.userData.useMap();
   return mesh;
 }

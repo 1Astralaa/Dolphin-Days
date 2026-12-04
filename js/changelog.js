@@ -3,6 +3,20 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.13.0',
+    date: '2026-12-04',
+    title: 'Coral Atoll: a livelier story',
+    changes: [
+      'Story mode now has its own smaller map: Coral Atoll, a ring of little islands around a sparkly lagoon, so places are close together',
+      'Ocean currents: glowing streams of bubbles that whizz you round the lagoon and out through the passes',
+      'Sparkle trails: glowing plankton everywhere that chimes higher and higher as you collect them in a row',
+      'Meet Gnash, a grumpy shark from the Blue. He chases you while you lead the hatchlings home: outswim him or hide in the kelp',
+      'New mini-games: jump through hoops, copy Rio\'s tricks, race him through his cave, play tag with Zip and open clams to find pearls',
+      'A brand new ending (no spoilers!)',
+      'The map shows Coral Atoll, its currents and where to go next while you play the story',
+    ],
+  },
+  {
     version: '0.12.0',
     date: '2026-12-04',
     title: 'Story mode',

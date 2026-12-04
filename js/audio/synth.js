@@ -232,6 +232,17 @@ export function ui(ctx, out, t, kind) {
     case 'discover': [523, 659, 784, 1046, 1318].forEach((f, i) => note(ctx, out, t + i * 0.09, f, 0.1, i === 4 ? 0.9 : 0.3)); break;
     case 'achieve': [784, 1046, 1318, 1568, 2093].forEach((f, i) => note(ctx, out, t + i * 0.07, f, 0.1, i === 4 ? 1 : 0.25)); note(ctx, out, t + 0.35, 1046, 0.06, 1); break;
     case 'trick': note(ctx, out, t, 1175, 0.08, 0.15); note(ctx, out, t + 0.05, 1760, 0.07, 0.2); break;
+    // story
+    case 'uhoh': [392, 370, 311].forEach((f, i) => note(ctx, out, t + i * 0.14, f, 0.13, 0.4)); break;   // Gnash!
+    case 'phew': [523, 784].forEach((f, i) => note(ctx, out, t + i * 0.12, f, 0.1, 0.3)); break;
+    case 'pop': note(ctx, out, t, 330, 0.12, 0.12); note(ctx, out, t + 0.04, 660, 0.08, 0.15); break;      // a clam opening
     default: note(ctx, out, t, 784, 0.11, 0.18); break;
   }
+}
+
+// a sparkle: each one in a row rings a step higher up a major scale
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+export function sparkle(ctx, out, t, streak) {
+  const f = 880 * 2 ** (SCALE[Math.min(streak - 1, SCALE.length - 1)] / 12);
+  note(ctx, out, t, f, 0.07, 0.35);
 }

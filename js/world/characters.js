@@ -32,10 +32,37 @@ function sailfishGeometry() {
   const g = merge([body, bill, sailP, tailP, ...fins, ...eyes]);
   return g;
 }
+// ---------- Gnash the shark: chunky, grey, a big crescent tail and a grumpy brow ----------
+function sharkGeometry() {
+  const r = rng(23);
+  const back = '#6c7f8f', side = '#8b9caa', belly = '#e9eef0';
+  const body = part(new THREE.SphereGeometry(1, 12, 7), (x, y) => (y > 0.08 ? back : y > -0.12 ? side : belly), mat([0, 0, 0], [0, 0, 0], [0.42, 0.45, 1.5]), 0.05, r);
+  const snout = part(new THREE.SphereGeometry(1, 8, 5), (x, y) => (y > -0.05 ? back : belly), mat([0, -0.02, 1.2], [0, 0, 0], [0.3, 0.27, 0.5]), 0.04, r);
+  const tri = (pts, depth = 0.05) => {
+    const s = new THREE.Shape(); s.moveTo(...pts[0]); for (const q of pts.slice(1)) s.lineTo(...q); s.lineTo(...pts[0]);
+    const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false }); g.translate(0, 0, -depth / 2); return g;
+  };
+  // dorsal fin: X -> backwards, Y -> up
+  const dorsal = part(tri([[0, 0], [0.55, 0.85], [0.75, 0.8], [0.7, 0]], 0.06), back, mat([0, 0.3, 0.35], [0, Math.PI / 2, 0]));
+  // crescent tail, upright, pointing back: X -> backwards, Y -> up
+  const tail = part(tri([[0, 0.12], [0.55, 0.95], [0.72, 0.9], [0.35, 0.05], [0.6, -0.55], [0.45, -0.6], [0, -0.12]], 0.06), back, mat([0, 0.05, -1.35], [0, Math.PI / 2, 0]));
+  const fins = [1, -1].map((s) => part(tri([[0, 0], [0.65, -0.35], [0.5, 0.05]], 0.04), side, mat([s * 0.35, -0.22, 0.45], [0, -Math.PI / 2 + s * 0.4, s * 0.5])));
+  const eyes = [1, -1].map((s) => part(new THREE.SphereGeometry(0.09, 6, 4), '#f6f6f2', mat([s * 0.25, 0.12, 1.15])));
+  const pupils = [1, -1].map((s) => part(new THREE.IcosahedronGeometry(0.05, 0), '#11161b', mat([s * 0.3, 0.12, 1.2])));
+  const brows = [1, -1].map((s) => part(new THREE.BoxGeometry(0.2, 0.05, 0.06), '#3d4954', mat([s * 0.24, 0.24, 1.18], [0, 0, s * 0.45])));
+  const mouth = part(new THREE.BoxGeometry(0.34, 0.03, 0.08), '#3a2a2e', mat([0, -0.16, 1.4], [0.2, 0, 0]));
+  return merge([body, snout, dorsal, tail, ...fins, ...eyes, ...pupils, ...brows, mouth]);
+}
+
 const FISH_PATCH = /* glsl */`
 {
   float bt = clamp((0.3 - position.z) / 1.6, 0.0, 1.0);
   transformed.x += sin(uPhase - position.z * 3.0) * bt * bt * 0.24;
+}`;
+const SHARK_PATCH = /* glsl */`
+{
+  float bt = clamp((0.4 - position.z) / 2.0, 0.0, 1.0);
+  transformed.x += sin(uPhase - position.z * 2.2) * bt * bt * 0.32;
 }`;
 const TURTLE_PATCH = /* glsl */`
 {
@@ -53,6 +80,8 @@ export function createCharacter(kind, { colours, scale = 1 } = {}) {
   } else if (kind === 'turtle') {
     const g = turtleGeometry();
     mesh = new THREE.Mesh(g, makeMaterial({ uniforms, vertexPatch: TURTLE_PATCH, attributes: ['aFlap'], key: 'char-turtle' }));
+  } else if (kind === 'shark') {
+    mesh = new THREE.Mesh(sharkGeometry(), makeMaterial({ uniforms, vertexPatch: SHARK_PATCH, key: 'char-shark' }));
   } else {
     mesh = new THREE.Mesh(sailfishGeometry(), makeMaterial({ uniforms, vertexPatch: FISH_PATCH, key: 'char-fish' }));
   }
@@ -69,17 +98,18 @@ export function createCharacter(kind, { colours, scale = 1 } = {}) {
       const yawRate = lastYaw === null ? 0 : wrapAngle(p.yaw - lastYaw) / Math.max(dt, 1e-3);
       lastYaw = p.yaw;
       roll = damp(roll, clamp(-yawRate * 0.35, -0.6, 0.6), 4, dt);
+      const r = p.roll ?? roll;   // a trick's spin overrides the lean
       if (dolphin) {
-        st.pos.x = p.x; st.pos.y = p.y; st.pos.z = p.z; st.yaw = p.yaw; st.pitch = p.pitch; st.roll = roll;
+        st.pos.x = p.x; st.pos.y = p.y; st.pos.z = p.z; st.yaw = p.yaw; st.pitch = p.pitch; st.roll = r;
         st.anim.phase += dt * (2.4 + speed * 0.5);
         st.anim.amp = 0.03 + clamp(speed / 17, 0, 1) * 0.13;
         st.anim.turn = damp(st.anim.turn, clamp(yawRate * 0.17, -0.45, 0.45), 6, dt);
         dolphin.sync(st);
         return;
       }
-      uniforms.uPhase.value += dt * (kind === 'turtle' ? 1.2 + speed * 0.25 : 3 + speed * 0.6);
+      uniforms.uPhase.value += dt * (kind === 'turtle' ? 1.2 + speed * 0.25 : kind === 'shark' ? 2 + speed * 0.4 : 3 + speed * 0.6);
       mesh.position.set(p.x, p.y, p.z);
-      mesh.rotation.set(-p.pitch, p.yaw, roll);
+      mesh.rotation.set(-p.pitch, p.yaw, r);
     },
   };
 }

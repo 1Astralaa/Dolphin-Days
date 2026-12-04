@@ -99,16 +99,22 @@ Press **Play** to choose a mode:
 
 ### Story
 
-A young dolphin wakes up on the reef with no name. In four short chapters (about 5 to 10 minutes in all) it meets the locals:
+A young dolphin wakes up in a lagoon with no name. In four short chapters (about 10 minutes in all) it meets the locals. The story has its own small map, **Coral Atoll**: a ring of little islands on a reef around a lagoon, about a fifth the size of Free Swim's archipelago, with two passes out to the open sea (the Old Wreck to the east, the deep Blue to the west).
 
 | Chapter | What happens |
 |---|---|
-| 1. A Name of Your Own | Shelly the sea turtle asks your name (pick one or type your own; *Kai* by default) and teaches you to leap |
-| 2. Rio | follow Rio the spinner dolphin through rings to Arch Rock, jump through the arch and learn to spin |
-| 3. Zip | find Zip the sailfish's three lucky pearls around the Old Shipwreck, then race him to the Blue Hole |
-| 4. Home Again | find Shelly's three lost hatchlings in the Kelp Forest and lead them home to Turtle Cove |
+| 1. A Name of Your Own | Shelly the sea turtle asks your name (pick one or type your own; *Kai* by default), you jump through three hoops, then ride the Lagoon Loop current to Rio |
+| 2. Rio | copy Rio's tricks (a leap, a spin, a double spin), race him through his cave, and catch a glimpse of Gnash the shark |
+| 3. Zip | play tag with Zip the sailfish, open clams to find three pearls, until Gnash bursts in and scares the hatchlings out to the Blue |
+| 4. Home Again | find the hatchlings by the drop-off and lead them home while Gnash chases you (if he bumps you, a hatchling swims off), then free Gnash from an old net at the wreck |
 
-Characters talk in a conversation box: tap it, or press Space, Enter, A or the Jump button to continue. An objective at the top, a beam of light and an arrow show where to go. Each chapter leads straight into the next; progress and the name are saved, and finished chapters can be replayed from the Story menu. The story is in `js/modes/story.js` (runs in Node); `tests/story.test.mjs` checks every spot is open water and has an autopilot play the whole story.
+Travelling is part of the fun:
+
+- **Currents**: glowing bubble streams that carry you along at speed (round the lagoon, out of the East Pass, in from the Blue). They show on the map.
+- **Sparkle trails**: glowing plankton along the routes and in the currents; each one in a row chimes a note higher, and they come back after a while.
+- **Gnash**: swims faster than you cruise but slower than you boost, gives up after a while, and can't find you in the Kelp Grove.
+
+Characters talk in a conversation box: tap it, or press Space, Enter, A or the Jump button to continue. An objective at the top, a beam of light and an arrow show where to go. Each chapter leads straight into the next; progress and the name are saved, and finished chapters can be replayed from the Story menu. The story is in `js/modes/story.js` and `js/modes/storyFeatures.js` (both run in Node); `tests/story.test.mjs` checks every spot is open water, that the currents carry you, and has an autopilot play the whole story.
 
 ### Achievements
 
@@ -178,7 +184,9 @@ js/
     characters.js    named animal characters (rival dolphins, Shelly the turtle, Zip the sailfish)
     atmosphere.js    above/below-water switch: fog, light shafts, floating particles
     places.js        Turtle Cove, Lighthouse Rock, Arch Rock, Blue Hole, shipwreck, ruins, kelp forest, open sea floor
-    world.js         puts the environment together
+    storyMap.js      Coral Atoll's shape (Story mode's own map; runs in Node)
+    storyWorld.js    Coral Atoll's scenery: islands, coral, Rio's Cave, the Old Wreck, kelp, fish
+    world.js         puts the environment together (and switches between the two maps)
   audio/sound.js     music (streamed, crossfaded, muffled underwater), ocean ambience, when sounds play
   audio/synth.js     sound effects made in code with Web Audio: splashes, swooshes, bubbles, whistles, clicks, menu notes
   fx/splash.js       spray, foam rings and bubbles (fixed-size pools)
@@ -191,14 +199,15 @@ js/
     explore.js       Free Swim goals: place discoveries and golden shells (runs in Node)
     exploreView.js   the golden shells
     achievements.js  achievement sets, goals, stats and unlocking (runs in Node)
-    story.js         Story mode: chapters, conversations, objectives, characters' movement, saving (runs in Node)
-    storyView.js     story characters, markers, pearls, hatchlings, conversation box, name picker
+    story.js         Story mode: chapters, mini-games, conversations, objectives, characters' movement, saving (runs in Node)
+    storyFeatures.js Coral Atoll's currents, sparkle trails and Gnash the shark's chase (runs in Node)
+    storyView.js     story characters, hoops, clams, net, currents, sparkles, conversation box, name picker
 tools/stamp.py       version-stamps a copy of the site for publishing (cache-busting)
 .github/workflows/   GitHub Pages publishing
 tests/
   sim.test.mjs       headless gameplay + model tests (Node)
   achievements.test.mjs  achievement sets and unlocking (Node)
-  story.test.mjs     story places and an autopilot that plays the whole story (Node)
+  story.test.mjs     story places, currents, sparkles, Gnash, and an autopilot that plays the whole story (Node)
   challenges.test.mjs challenge courses, medals and rivals, checked with an autopilot (Node)
   smoke.mjs          browser test: plays with each control scheme (simulated controller too), checks for errors
 ```

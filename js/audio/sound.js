@@ -240,6 +240,7 @@ export class Sound {
   setPaused(p) { this.paused = p; this.applyMusic(0.4); }
 
   ui(kind) { if (this.ctx) S.ui(this.ctx, this.uiOut, this.ctx.currentTime + 0.005, kind); }
+  sparkle(streak) { if (this.ctx) S.sparkle(this.ctx, this.uiOut, this.ctx.currentTime + 0.005, streak); }
 
   onEvents(events, playing) {
     if (!this.ctx) return;

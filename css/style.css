@@ -226,6 +226,9 @@ body[data-scheme="touch"].playing #touch { display: block; }
 #mapInfo { margin-top: 10px; font-size: 14px; font-weight: 800; color: var(--sand); }
 .view-map .actions { margin: 10px 0 0; }
 #hudShells { margin-top: 6px; font-size: 13px; color: #ffd36e; }
+#hudSparkles { margin-top: 6px; font-size: 13px; color: #fff3b0; transform-origin: left center; }
+#hudSparkles.pop { animation: sparkPop 0.3s ease-out; }
+@keyframes sparkPop { 0% { transform: scale(1.25); } 100% { transform: scale(1); } }
 @media (max-height: 460px) { #mapCanvas { width: min(62vh, 88vw); height: min(62vh, 88vw); } .view-map .news-title { display: none; } }
 
 /* settings */

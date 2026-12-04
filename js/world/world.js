@@ -9,6 +9,8 @@ import { createReef } from './reef.js';
 import { createSeaLife } from './sealife.js';
 import { createAtmosphere } from './atmosphere.js';
 import { createPlaces } from './places.js';
+import { useMap } from './heights.js';
+import { createStoryWorld } from './storyWorld.js';
 
 export function createWorld(scene) {
   const hemi = new THREE.HemisphereLight('#d8f4ff', '#3d8f8a', 1.9);
@@ -21,18 +23,35 @@ export function createWorld(scene) {
   const life = createSeaLife();
   const places = createPlaces();
   const water = createWater();
-  scene.add(sky.group, createTerrain(), createIsland(), reef.group, life.group, places.group, water);
+  const main = new THREE.Group();
+  main.name = 'archipelago';
+  main.add(createTerrain(), createIsland(), reef.group, life.group, places.group);
+  scene.add(sky.group, main, water);
+  let story = null, map = 'main';
   const atmosphere = createAtmosphere(scene, { sky, hemi, sun });
 
   return {
     atmosphere, life, places,
+    get map() { return map; },
+    // 'main' (Free Swim / Challenges) or 'story' (Coral Atoll, built the first time it's needed)
+    setMap(id) {
+      if (id === map) return;
+      map = id;
+      useMap(id);
+      if (id === 'story' && !story) { story = createStoryWorld(); scene.add(story.group); }
+      main.visible = id === 'main';
+      if (story) story.group.visible = id === 'story';
+      water.userData.useMap();
+    },
     update(dt, t, camera, dolphinPos) {
       SHARED.uTime.value = t;
       sky.update(camera);
       water.userData.follow(camera);
-      places.update(dt, t, camera);
-      reef.update(dt, t, dolphinPos);
-      life.update(dt, t);
+      if (map === 'main') {
+        places.update(dt, t, camera);
+        reef.update(dt, t, dolphinPos);
+        life.update(dt, t);
+      } else story.update(dt, t, camera, dolphinPos);
       atmosphere.update(dt, t, camera);
     },
   };

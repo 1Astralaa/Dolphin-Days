@@ -1,12 +1,14 @@
 // The map screen: a top-down chart of the islands and reefs (north = up), the places you have found
-// (and "?" where something is still waiting to be found), and where you are.
-import { groundH, PLACES, MAP_RADIUS } from '../world/heights.js';
+// (and "?" where something is still waiting to be found), and where you are. In Story mode it
+// shows Coral Atoll instead, with its currents and where to go next.
+import { groundH, PLACES, MAP_RADIUS as MAP_RADIUS_MAIN, mapInfo } from '../world/heights.js';
 
 const RES = 220;
-let base = null;
-function baseImage() {
-  if (base) return base;
-  base = document.createElement('canvas');
+const bases = {};
+function baseImage(MAP_RADIUS) {
+  const id = mapInfo().id;
+  if (bases[id]) return bases[id];
+  const base = bases[id] = document.createElement('canvas');
   base.width = base.height = RES;
   const ctx = base.getContext('2d');
   const img = ctx.createImageData(RES, RES);
@@ -27,7 +29,8 @@ function baseImage() {
   return base;
 }
 
-export function drawMap(canvas, { explore, pos, yaw, shellTotal }) {
+export function drawMap(canvas, { explore, pos, yaw, shellTotal, story }) {
+  const MAP_RADIUS = story ? story.radius : MAP_RADIUS_MAIN;
   const size = canvas.clientWidth || 360;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = canvas.height = Math.round(size * dpr);
@@ -37,15 +40,47 @@ export function drawMap(canvas, { explore, pos, yaw, shellTotal }) {
   ctx.imageSmoothingEnabled = true;
   ctx.save();
   ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); ctx.clip();
-  ctx.drawImage(baseImage(), 0, 0, S, S);
+  ctx.drawImage(baseImage(MAP_RADIUS), 0, 0, S, S);
   ctx.restore();
   ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2 - 1, 0, Math.PI * 2); ctx.stroke();
 
-  // places
   ctx.textAlign = 'center';
   ctx.font = `800 ${Math.max(10, S * 0.032)}px system-ui, sans-serif`;
-  for (const p of PLACES) {
+  if (story) {
+    // currents: dotted glowing lines with arrows the way they flow
+    ctx.strokeStyle = 'rgba(200,250,255,0.8)'; ctx.lineWidth = 2.5; ctx.setLineDash([4, 5]);
+    for (const c of story.currents) {
+      ctx.beginPath();
+      c.pts.forEach((p, i) => (i ? ctx.lineTo(toX(p.x), toY(p.z)) : ctx.moveTo(toX(p.x), toY(p.z))));
+      if (c.loop) ctx.closePath();
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(220,252,255,0.95)';
+    for (const c of story.currents) for (let i = 6; i < c.pts.length - 2; i += 22) {
+      const p = c.pts[i];
+      ctx.save(); ctx.translate(toX(p.x), toY(p.z)); ctx.rotate(Math.atan2(p.dz, p.dx));
+      ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -4.5); ctx.lineTo(-4, 4.5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    for (const p of story.places) {
+      const x = toX(p.x), y = toY(p.z);
+      ctx.fillStyle = '#ffd36e'; ctx.strokeStyle = 'rgba(5,40,60,0.85)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeText(p.name, x, y - 8); ctx.fillText(p.name, x, y - 8);
+    }
+    // where to go next: a pulsing gold ring
+    if (story.target) {
+      const x = toX(story.target.x), y = toY(story.target.z);
+      ctx.strokeStyle = '#ffd36e'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(5,40,60,0.8)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  // places
+  for (const p of story ? [] : PLACES) {
     const x = toX(p.x), y = toY(p.z), known = explore.found.has(p.id);
     ctx.fillStyle = known ? '#ffd36e' : 'rgba(255,255,255,0.85)';
     ctx.strokeStyle = 'rgba(5,40,60,0.85)'; ctx.lineWidth = 3;
@@ -68,5 +103,6 @@ export function drawMap(canvas, { explore, pos, yaw, shellTotal }) {
   ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(7, 8); ctx.lineTo(0, 4); ctx.lineTo(-7, 8); ctx.closePath();
   ctx.fill(); ctx.stroke();
   ctx.restore();
+  if (story) return story.info;
   return `${explore.placeCount} / ${PLACES.length} places found  ·  ${explore.shellCount} / ${shellTotal} golden shells`;
 }

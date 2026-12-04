@@ -79,7 +79,7 @@ export function isleT(I, x, z) {
   const r = I.r * (1 + 0.15 * Math.sin(a * 3 + I.ph[0]) + 0.08 * Math.sin(a * 5 + I.ph[1]) + 0.05 * Math.sin(a * 8 + I.ph[2]));
   return Math.hypot(dx, dz) / r;
 }
-function isleH(I, x, z) {
+export function isleH(I, x, z) {
   const t = isleT(I, x, z);
   if (t > 3) return -40;
   let h = -17;
@@ -106,12 +106,12 @@ function isleH(I, x, z) {
 }
 
 // smooth maximum: blends two heights with a rounded crease instead of a sharp one
-function smax(a, b, k) {
+export function smax(a, b, k) {
   const h = Math.max(k - Math.abs(a - b), 0) / k;
   return Math.max(a, b) + h * h * k * 0.25;
 }
 
-export function groundH(x, z) {
+function mainGroundH(x, z) {
   let h = homeH(x, z);
   // the open sea floor beyond the home reef: broad dunes and dips
   const d0 = Math.hypot(x, z);
@@ -142,7 +142,7 @@ export function groundH(x, z) {
 }
 
 // Is this spot part of a reef shelf (good place for coral)?
-export function reefAmount(x, z) {
+function mainReefAmount(x, z) {
   const t = islandT(x, z);
   let a = smoothstep(3.0, 2.3, t) * smoothstep(1.02, 1.35, t);
   if (Math.hypot(x, z) < 200) return a;
@@ -154,3 +154,17 @@ export function reefAmount(x, z) {
   a = Math.max(a, Math.exp(-(((d - 33) / 6) ** 2)));
   return a;
 }
+
+// ---------- which map is in play ----------
+// Free Swim and Challenges use the archipelago above; Story mode has its own, smaller map (see
+// storyMap.js). Everything that asks about the sea floor goes through groundH(), so physics, sea
+// life and scenery all follow whichever map is active.
+const MAPS = { main: { id: 'main', ground: mainGroundH, reef: mainReefAmount, limit: 560, extent: 640 } };
+let active = MAPS.main;
+export function registerMap(m) { MAPS[m.id] = m; }
+export function useMap(id) { if (MAPS[id]) active = MAPS[id]; return active; }
+export function mapInfo(id) { return id ? MAPS[id] : active; }
+export function groundH(x, z) { return active.ground(x, z); }
+export function reefAmount(x, z) { return active.reef(x, z); }
+// past this distance from the middle the dolphin is gently turned back
+export function mapLimit() { return active.limit; }
