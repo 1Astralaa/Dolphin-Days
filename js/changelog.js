@@ -3,6 +3,16 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.6.3',
+    date: '2026-12-04',
+    title: 'Home screen icon',
+    changes: [
+      'Dolphin Days has an app icon when you add it to your home screen (Android and iPhone)',
+      'Opens full screen in landscape from the home screen',
+      'The fps counter now sits next to the menu button on phones instead of behind it',
+    ],
+  },
+  {
     version: '0.6.2',
     date: '2026-12-04',
     title: 'Beach fix',

@@ -19,6 +19,10 @@ Every push to `main` then runs the tests and publishes the game at `https://<you
 
 The workflow is in `.github/workflows/pages.yml`. It copies the game files and stamps them with a version number (`tools/stamp.py`), so players' browsers always load the newest version instead of an old cached one. It also writes `version.json`; on load, the page checks it (uncached) and reloads itself once if a newer build is live. The version appears at the bottom of the menu.
 
+### Add it to your home screen
+
+On a phone, open the game in the browser and choose **Add to Home Screen** (iPhone: Share menu in Safari; Android: Chrome's ⋮ menu, which may say **Install app**). It gets the Dolphin Days icon and opens full screen in landscape. The icon is drawn in `assets/icons/icon.svg`; the PNG sizes and `manifest.webmanifest` (the file that describes the app to phones) are made from it.
+
 ## Run it locally
 
 The game is plain HTML, CSS and JavaScript ES modules. There is no build step and nothing to install.
@@ -90,6 +94,8 @@ index.html           page, HUD, touch controls, title screen
 css/style.css        all UI styling
 lib/                 vendored three.js r160 (MIT): the only dependency
 assets/music/        music tracks (Kevin MacLeod, CC BY 4.0; see CREDITS.txt there)
+assets/icons/        app icon (icon.svg) and its PNG sizes for home screens and browser tabs
+manifest.webmanifest app name, icon, full screen + landscape when added to a home screen
 js/
   main.js            bootstrap, game states (title / playing / paused), main loop, adaptive resolution
   config.js          ALL gameplay tuning (speeds, turning, jump, camera)

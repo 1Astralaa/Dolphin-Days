@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const ROOT = path.resolve(process.env.DD_ROOT || path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const out = process.argv[2] || 'tests/screens';
 const base = process.argv[3] || 'http://dolphin.local/';
 fs.mkdirSync(out, { recursive: true });
@@ -231,6 +231,19 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await page.tap('#playBtn');
   await page.waitForTimeout(800);
   check(await page.isVisible('#jumpBtn') && await page.isVisible('#menuBtn'), 'touch buttons and menu button are shown');
+  // fps counter sits beside the menu button, not under it
+  const boxes = await dd(page, () => ['#fps', '#menuBtn'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
+  check(boxes[0].r <= boxes[1].l && boxes[0].r > boxes[1].l - 30 && boxes[0].b > boxes[1].t && boxes[0].t < boxes[1].b,
+    `fps counter sits just left of the menu button (fps right ${boxes[0].r.toFixed(0)}, button left ${boxes[1].l.toFixed(0)})`);
+  // home screen icon: the web app manifest and every icon it lists load
+  const app = await dd(page, async () => {
+    const href = document.querySelector('link[rel="manifest"]').href;
+    const m = await (await fetch(href)).json();
+    const icons = [...m.icons.map((i) => new URL(i.src, href).href), document.querySelector('link[rel="apple-touch-icon"]').href];
+    const ok = await Promise.all(icons.map(async (u) => { const r = await fetch(u); const b = await createImageBitmap(await r.blob()); return r.ok && b.width >= 180; }));
+    return { name: m.name, display: m.display, maskable: m.icons.some((i) => i.purpose === 'maskable'), ok: ok.every(Boolean), n: icons.length };
+  });
+  check(app.name === 'Dolphin Days' && app.maskable && app.ok, `home screen icon: manifest "${app.name}" (${app.display}) with ${app.n} icons that load`);
   const drag = await dd(page, async () => {
     const el = document.getElementById('touch');
     const ev = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));

@@ -132,7 +132,8 @@ body[data-scheme="kbm"] .only-kbm { display: flex !important; }
 #lockHint { display: none; }
 body[data-scheme="kbm"].playing:not(.locked) #lockHint { display: block; }
 #lockHint { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); background: rgba(5, 40, 60, 0.55); padding: 8px 16px; border-radius: 999px; font-weight: 700; }
-#fps { position: absolute; right: 70px; top: calc(22px + env(safe-area-inset-top)); font-size: 12px; opacity: 0.6; }
+/* fps: just left of the menu button (14px margin + 44px button + 10px gap), wherever notches push it */
+#fps { position: absolute; right: calc(68px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); height: 44px; line-height: 44px; font-size: 12px; opacity: 0.6; white-space: nowrap; }
 
 /* ---------- touch controls ---------- */
 #touch { position: fixed; inset: 0; z-index: 4; touch-action: none; display: none; }

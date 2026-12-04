@@ -36,7 +36,7 @@ jobs:
       - name: Build site (copy game files, stamp versions for cache-busting)
         run: |
           mkdir _site
-          cp -r index.html css js lib assets _site/
+          cp -r index.html manifest.webmanifest css js lib assets _site/
           touch _site/.nojekyll
           python3 tools/stamp.py _site
 
