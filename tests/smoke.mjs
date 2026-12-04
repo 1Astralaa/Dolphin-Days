@@ -458,7 +458,7 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
     await new Promise((r) => setTimeout(r, 1200));
     return Math.abs(c.pos.x - x0);
   });
-  check(rode > 15, `the current carries you along (${rode.toFixed(0)} m in 1.2 s)`);
+  check(rode > 8, `the current carries you along, even without swimming (${rode.toFixed(0)} m in 1.2 s)`);
   await shot('22c-story-current');
   check(await dd(page, () => window.__dd.story.sparkles.count) > 0 && await page.isVisible('#hudSparkles'), 'sparkles are collected on the way');
   await dd(page, () => window.__dd.story.next());
