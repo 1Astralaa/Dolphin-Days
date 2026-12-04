@@ -3,6 +3,15 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.13.2',
+    date: '2026-12-04',
+    title: 'This way! and no more invisible walls',
+    changes: [
+      'Story: when a new goal is far away, the camera flies over to show you where it is, then swoops back with you facing that way (tap or press Space to skip; turn it off in Settings)',
+      'No more invisible wall round the islands: touch the shore and you\'re sent straight back to open water',
+    ],
+  },
+  {
     version: '0.13.1',
     date: '2026-12-04',
     title: 'Solid rocks, friendlier currents',

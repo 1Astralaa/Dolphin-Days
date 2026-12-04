@@ -22,6 +22,7 @@ import { StoryRun, CHAPTERS, loadStory, saveStory } from './modes/story.js';
 import { CURRENTS } from './modes/storyFeatures.js';
 import { ATOLL } from './world/storyMap.js';
 import { StoryView } from './modes/storyView.js';
+import { Guide } from './core/guide.js';
 
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -103,7 +104,22 @@ storyView.onName = (name) => {
   saveStory(storySave);
   if (input.scheme === 'kbm') input.kbm.lock();   // the click on "That's me!" lets us capture the mouse again
 };
-addEventListener('keydown', (e) => { if (story && e.target?.tagName !== 'INPUT' && (e.code === 'Enter' || e.code === 'Space')) storyAdvance(); });
+addEventListener('keydown', (e) => { if (story && e.target?.tagName !== 'INPUT' && (e.code === 'Enter' || e.code === 'Space')) { guide.skip(); storyAdvance(); } });
+addEventListener('pointerdown', () => guide.skip());
+// "This way!": when a new goal appears far away, the camera flies over to show it, then the dolphin
+// faces that way
+const guide = new Guide({ root: $('guide') });
+guide.onTurn = (g) => {
+  ctrl.yaw = Math.atan2(g.x - ctrl.pos.x, g.z - ctrl.pos.z); ctrl.yawRate = 0;
+  ctrl.pitch = Math.max(-0.6, Math.min(0.6, Math.atan2(g.y - ctrl.pos.y, Math.hypot(g.x - ctrl.pos.x, g.z - ctrl.pos.z))));
+  follow.first = true; input.resetMouse();
+};
+function showTheWay() {
+  const g = story && story.target;
+  if (!g || story.dialog || story.prompt || ctrl.mode !== 'swim' || !settings.guide) return;
+  if (Math.hypot(g.x - ctrl.pos.x, g.z - ctrl.pos.z) < 20) return;   // close by: no need
+  guide.start(camera, ctrl.pos, g);
+}
 addEventListener('mousedown', (e) => { if (story && story.dialog && input.scheme === 'kbm' && input.kbm.locked && e.button === 0) storyAdvance(); });
 
 // ---------- free swim: places to discover, golden shells to collect ----------
@@ -177,7 +193,7 @@ function startChallenge(id) {
   begin();
 }
 function endChallenge() { run = null; chalView.clear(); endStory(); }
-function endStory() { story = null; storyView.clear(); storyEndTimer = 0; world.setMap('main'); }
+function endStory() { story = null; storyView.clear(); storyEndTimer = 0; guide.finish(); world.setMap('main'); }
 function startStory(i) {
   if (!CHAPTERS[i]) return;
   if (state === 'paused' || state === 'results') leaveToTitle();
@@ -196,10 +212,10 @@ function startStory(i) {
 // story events (from starting a step, or from update)
 function handleStoryEvents(events) {
   for (const e of events) {
-    if (e.type === 'say') { storyView.say(e.who, e.text, story.name); talkShownAt = performance.now(); sound.ui('move'); }
+    if (e.type === 'say') { guide.finish(); storyView.say(e.who, e.text, story.name); talkShownAt = performance.now(); sound.ui('move'); }
     if (e.type === 'namePrompt') { input.kbm.unlock(); storyView.askName(storySave.name); }
     if (e.type === 'named') hud.show(`Hello, ${e.name}!`, true);
-    if (e.type === 'objective') storyView.hideTalk();
+    if (e.type === 'objective') { storyView.hideTalk(); if (e.fresh) showTheWay(); }
     if (e.type === 'ring') { sound.ui('ring'); fx.bubbleBurst(e.x, Math.min(e.y, -0.5), e.z, 16); input.rumble(0.25); }
     if (e.type === 'pearl') { sound.ui('shell'); fx.bubbleBurst(e.x, Math.min(e.y, -0.3), e.z, 18); hud.show(`Pearl ${e.count} / ${e.total}`); input.rumble(0.25); }
     if (e.type === 'found') { sound.ui('shell'); fx.bubbleBurst(e.x, Math.min(e.y, -0.3), e.z, 14); hud.show(`Hatchling ${e.count} / ${e.total}`); input.rumble(0.25); }
@@ -357,8 +373,9 @@ function frame(now) {
   if (run && run.state === 'done') inp = idleInput;                     // race over: cruise along
   if (story && playing) {
     if (story.dialog && inp.jump) storyAdvance();                       // jump / A / the touch jump button continue a conversation
+    if (guide.active && inp.jump) guide.skip();
     if (storyView.prompting) storyView.pollPad(input.gamepad);
-    if (story.inputLocked || story.state === 'done') inp = holdInput;   // stay put while talking
+    if (story.inputLocked || story.state === 'done' || guide.active) inp = holdInput;   // stay put while talking
     else if (ctrl.mode === 'swim') inp = { ...inp, flow: story.flow(ctrl.pos, ctrl.yaw) }; // currents carry you along
   }
   const events = debug.paused || state === 'paused' ? [] : ctrl.update(dt, inp, time);
@@ -422,6 +439,7 @@ function frame(now) {
 
   dolphin.sync(ctrl);
   if (!debug.freeCam) follow.update(dt, ctrl, time, state === 'title' ? null : input.aim);
+  if (guide.active) { if (state === 'paused') guide.stop(); else guide.apply(dt, camera); }
   world.update(dt, time, camera, ctrl.pos);
   if (run) chalView.update(dt, time, camera);
   if (story) storyView.update(dt, time, camera);
@@ -442,7 +460,7 @@ else if (params.has('story')) startStory(Number(params.get('story')) || 0);
 
 // handles for automated tests / debugging in the console
 window.__dd = {
-  THREE, scene, camera, renderer, ctrl, input, follow, world, menu, debug, settings, sound, progress, chalView, explore, shells, ach, storyView, storySave, startStory, get story() { return story; },
+  THREE, scene, camera, renderer, ctrl, input, follow, world, menu, debug, settings, sound, progress, chalView, explore, shells, ach, storyView, storySave, startStory, guide, get story() { return story; },
   get run() { return run; }, startChallenge, startFree,
   get state() { return state; }, pause, resume, get fps() { return perf.fps; },
 };

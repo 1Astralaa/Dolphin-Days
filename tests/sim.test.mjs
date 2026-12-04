@@ -94,6 +94,26 @@ test('swimming up at cruise from depth gives a small hop; at the surface without
   assert.ok(breaches <= 1, `breaches ${breaches}`);
 });
 
+test('touching the shore sends you back to open water (no invisible wall)', () => {
+  const c = new DolphinController();
+  let beached = 0;
+  run(c, 20, () => {
+    const want = Math.atan2(-c.pos.x, -c.pos.z);
+    let d = want - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    return { x: -Math.max(-1, Math.min(1, d * 2)), y: 0.3, boost: true, jump: false };
+  }, 0, (cc) => {
+    for (const e of cc.events) if (e.type === 'beached') {
+      beached++;
+      assert.ok(groundH(cc.pos.x, cc.pos.z) < -3, 'back in proper open water');
+      assert.equal(cc.mode, 'swim');
+      // facing away from the island
+      const ahead = groundH(cc.pos.x + Math.sin(cc.yaw) * 6, cc.pos.z + Math.cos(cc.yaw) * 6);
+      assert.ok(ahead < groundH(cc.pos.x, cc.pos.z) + 1, 'facing deeper water');
+    }
+  });
+  assert.ok(beached >= 1, 'it touched the shore at least once');
+});
+
 test('cannot swim onto the island', () => {
   const c = new DolphinController();
   // head straight for the island centre for a long time, steering towards it

@@ -36,6 +36,7 @@ export class DolphinController {
     this.rollVel = 0;
     this.target = C.cruiseSpeed; this.strafe = 0; this.t = 0;
     this.underTime = 0; this.breathTimer = 4;
+    this.safe = null;     // the last spot of open water (touching the shore sends you back there)
     this.events = [];
     this.depth = 0;
     this.forced = false;   // true while the world (shore / boundary) is turning the dolphin
@@ -143,21 +144,18 @@ export class DolphinController {
     }
     this.forced = false;
 
-    // shallow water / land: the dolphin can't swim there; slide along and turn away
-    // (limit is relative to mean sea level, with room for the wave troughs, so the floor and
-    // the surface constraints below can never overlap)
+    // shallow water / land: touch the shore and you're sent back to open water (no invisible
+    // wall). (The limit is relative to mean sea level, with room for the wave troughs, so the
+    // floor and the surface constraints below can never overlap.)
     const shallow = -(C.surfaceDepth + C.floorClearance + 0.5);
     const g = groundH(nx, nz);
     if (g > shallow) {
-      const gx = groundH(nx + 1, nz) - groundH(nx - 1, nz), gz = groundH(nx, nz + 1) - groundH(nx, nz - 1);
-      const away = Math.atan2(-gx, -gz); // downhill = towards deeper water
-      this.yaw = dampAngle(this.yaw, away, 4, dt);
-      this.speed = damp(this.speed, Math.min(this.speed, C.cruiseSpeed * 0.5), 3, dt);
-      this.forced = true;
-      nx = this.pos.x; nz = this.pos.z;
-      const len = Math.hypot(gx, gz) || 1;
-      nx -= gx / len * 2 * dt * 4; nz -= gz / len * 2 * dt * 4;
+      this.launchPoint = this.safe || null;
+      this.respawn(t);
+      this.events.push({ type: 'beached' });
+      return this.animate(dt, input, prevPitch);
     }
+    if (g < shallow - 2.5) { (this.safe ||= {}).x = nx; this.safe.z = nz; }   // the last spot of proper open water
 
     // sea floor
     const floor = groundH(nx, nz) + C.floorClearance;

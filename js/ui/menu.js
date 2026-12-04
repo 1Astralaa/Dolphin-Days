@@ -49,6 +49,7 @@ export class Menu {
     this.help = this.q('#schemeHelp');
     this.padStatus = this.q('#padStatus');
     this.invertBtn = this.q('#invertBtn');
+    this.guideBtn = this.q('#guideBtn');
     this.sensVal = this.q('#sensVal');
     this.lastPadName = null;
 
@@ -76,6 +77,7 @@ export class Menu {
     this.q('#restartBtn').addEventListener('click', () => this.cb.onRestart());
     this.q('#mainMenuBtn').addEventListener('click', () => this.cb.onMainMenu());
     this.invertBtn.addEventListener('click', () => { settings.invertY = !settings.invertY; this.save(); this.render(); });
+    this.guideBtn.addEventListener('click', () => { settings.guide = !settings.guide; this.save(); this.render(); });
     this.q('#sensDown').addEventListener('click', () => this.changeSens(-0.25));
     this.q('#sensUp').addEventListener('click', () => this.changeSens(0.25));
     this.q('#newsBtn').addEventListener('click', () => this.openNews());
@@ -397,6 +399,8 @@ export class Menu {
     this.help.innerHTML = HELP[s.scheme].map(([k, v]) => `<div><b>${k}</b> ${v}</div>`).join('');
     this.invertBtn.textContent = s.invertY ? 'On' : 'Off';
     this.invertBtn.classList.toggle('on', s.invertY);
+    this.guideBtn.textContent = s.guide ? 'On' : 'Off';
+    this.guideBtn.classList.toggle('on', s.guide);
     this.sensVal.textContent = `${s.mouseSens.toFixed(2).replace(/0$/, '')}x`;
     this.q('#newsBadge').classList.toggle('hidden', s.seenVersion === GAME_VERSION);
     this.q('#musicVal').textContent = s.musicVol;

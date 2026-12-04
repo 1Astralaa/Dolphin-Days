@@ -15,7 +15,20 @@ const VERBOSE = process.env.DD_VERBOSE;
 export function botInput(c, g, skill = 1) {
   const dx = g.x - c.pos.x, dy = g.y - c.pos.y, dz = g.z - c.pos.z;
   const h = Math.hypot(dx, dz);
-  const yawErr = wrapAngle(Math.atan2(dx, dz) - c.yaw);
+  // touching the shore sends you back, so steer round islands: the heading nearest the goal whose
+  // next few metres are open water
+  let head = Math.atan2(dx, dz);
+  if (c.mode === 'swim' && !g.jump) {
+    const reach = Math.min(45, h);
+    const clearFor = (a) => { for (let k = 3; k <= reach; k += 3) if (groundH(c.pos.x + Math.sin(a) * k, c.pos.z + Math.cos(a) * k) > -2.2) return k - 3; return reach; };
+    let best = -Infinity, pick = head;
+    for (let o = -Math.PI; o <= Math.PI; o += 0.15) {
+      const score = clearFor(head + o) - Math.abs(o) * 6 + (c.botHead !== undefined && Math.abs(wrapAngle(head + o - c.botHead)) < 0.3 ? 4 : 0);
+      if (score > best) { best = score; pick = head + o; }
+    }
+    c.botHead = head = pick;
+  }
+  const yawErr = wrapAngle(head - c.yaw);
   const x = clamp(-yawErr * 3, -1, 1);
   const want = Math.atan2(dy, Math.max(h, 1));
   let y = clamp(want / DOLPHIN.pitchMax * 1.6, -1, 1);

@@ -337,3 +337,13 @@ body[data-scheme="touch"] #talk { left: calc(12px + env(safe-area-inset-left)); 
   #nameIdeas { margin: 6px 0 8px; }
   #chapterCard b { font-size: 32px; }
 }
+
+/* Story: "This way!" camera fly-to — cinema bars and a hint */
+#guide { position: absolute; inset: 0; pointer-events: none; }
+#guide .bar { position: absolute; left: 0; right: 0; height: 9vh; background: #04131d; transition: transform 0.45s ease; }
+#guide .bar.top { top: 0; transform: translateY(-100%); }
+#guide .bar.bottom { bottom: 0; transform: translateY(100%); display: flex; align-items: center; justify-content: center; gap: 14px; }
+#guide.on .bar { transform: none; }
+#guide span { font-size: 20px; font-weight: 900; color: var(--sand); }
+#guide small { font-size: 12px; opacity: 0.6; }
+body.guiding #storyArrow, body.guiding #touch { visibility: hidden; }

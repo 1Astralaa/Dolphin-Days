@@ -332,6 +332,7 @@ export class StoryRun {
       return;
     }
     this.items = [];
+    this.fresh = true;   // a new goal: the game may fly the camera over to show where it is
     if (s.type === 'rings' || s.type === 'hoops') { this.ring = 0; }
     if (s.type === 'ride') this.rode = false;
     if (s.type === 'tag') { this.tags = 0; this.dash = 0; }
@@ -345,7 +346,7 @@ export class StoryRun {
       this.shark.hideZones = [{ x: A.kelp.x, z: A.kelp.z, r: 22 }];
       if (g) { this.shark.pos = { ...g.pos }; this.shark.yaw = g.yaw; }
     }
-    this.emit({ type: 'objective', text: this.objective });
+    this.emit({ type: 'objective', text: this.objective, fresh: true });
   }
   meet(id) {
     if (!CAST[id] || this.save.met.includes(id)) return;

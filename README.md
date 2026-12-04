@@ -114,7 +114,7 @@ Travelling is part of the fun:
 - **Sparkle trails**: glowing plankton along the routes and in the currents; each one in a row chimes a note higher, and they come back after a while.
 - **Gnash**: swims faster than you cruise but slower than you boost, gives up after a while, and can't find you in the Kelp Grove.
 
-Characters talk in a conversation box: tap it, or press Space, Enter, A or the Jump button to continue. An objective at the top, a beam of light and an arrow show where to go. Each chapter leads straight into the next; progress and the name are saved, and finished chapters can be replayed from the Story menu. The story is in `js/modes/story.js` and `js/modes/storyFeatures.js` (both run in Node); `tests/story.test.mjs` checks every spot is open water, that the currents carry you, and has an autopilot play the whole story.
+Characters talk in a conversation box: tap it, or press Space, Enter, A or the Jump button to continue. When a new goal is far away, the camera flies over to show it ("This way!"), then swoops back with the dolphin facing that way; tap or press Space to skip, or turn it off with **Show the way** in Settings. An objective at the top, a beam of light and an arrow show where to go. Each chapter leads straight into the next; progress and the name are saved, and finished chapters can be replayed from the Story menu. The story is in `js/modes/story.js` and `js/modes/storyFeatures.js` (both run in Node); `tests/story.test.mjs` checks every spot is open water, that the currents carry you, and has an autopilot play the whole story.
 
 ### Achievements
 

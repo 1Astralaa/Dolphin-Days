@@ -430,6 +430,11 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   check(await dd(page, () => window.__dd.world.map === 'story' && Math.abs(window.__dd.ctrl.pos.z - 84) < 5), 'the story plays on its own map, Coral Atoll');
   await talkThrough();
   check(/sea turtle/.test(await page.textContent('#storyObj')) && await dd(page, () => window.__dd.storyView.beam.visible), 'then an objective and a beam show where to go');
+  check(await dd(page, () => window.__dd.guide.active) && await page.isVisible('#guide'), 'and the camera flies over to show the way');
+  await wait(1800);
+  await shot('20b-story-guide');
+  await page.waitForFunction(() => !window.__dd.guide.active, null, { timeout: 8000 }).catch(() => {});
+  check(await dd(page, () => { const c = window.__dd.ctrl, t = window.__dd.story.target; return !window.__dd.guide.active && Math.abs(Math.atan2(Math.sin(c.yaw - Math.atan2(t.x - c.pos.x, t.z - c.pos.z)), Math.cos(c.yaw - Math.atan2(t.x - c.pos.x, t.z - c.pos.z)))) < 0.3; }), 'afterwards the dolphin faces the way to go');
   await dd(page, () => { const c = window.__dd.ctrl, t = window.__dd.story.step.to; c.pos.x = t.x + 5; c.pos.z = t.z + 5; c.pos.y = -4; c.yaw = Math.atan2(-5, -5); window.__dd.follow.first = true; window.__dd.input.resetMouse(); });
   await page.waitForFunction(() => !!window.__dd.story.dialog, null, { timeout: 10000 }).catch(() => {});
   check(/Shelly/.test(await page.textContent('#talk .who')), 'reaching the turtle starts a conversation with Shelly');
@@ -452,6 +457,7 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   check(/current/i.test(await page.textContent('#storyObj')), 'then: ride the current');
   // ride the Lagoon Loop: it carries you along
   const rode = await dd(page, async () => {
+    window.__dd.guide.stop();
     const c = window.__dd.ctrl, cur = window.__dd.story.flow({ x: 0, y: -3.2, z: 70 });
     c.pos.x = 0; c.pos.y = -3.2; c.pos.z = 70; c.yaw = Math.atan2(cur.x, cur.z); c.pitch = 0; window.__dd.follow.first = true; window.__dd.input.resetMouse();
     const x0 = c.pos.x, t0 = c.t;
