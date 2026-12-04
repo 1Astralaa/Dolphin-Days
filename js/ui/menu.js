@@ -6,7 +6,7 @@ import { MUSIC_CREDITS } from '../audio/sound.js';
 
 const HELP = {
   kbm: [
-    ['Mouse', 'steer (click the game first)'],
+    ['Mouse', 'steer like a stick (click the game first)'],
     ['W / S', 'swim forward / backward'],
     ['A / D', 'swim sideways · spin in the air'],
     ['Shift / left click', 'boost'],

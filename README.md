@@ -43,10 +43,10 @@ Pick a control scheme on the title screen. You can change it at any time in the 
 | Swim sideways | A / D (or ← / →) |
 | Boost | Shift or left click |
 | Jump (near the surface) | Space or right click |
-| Spin in the air | A / D while airborne |
+| Spin in the air | Move the mouse, or A / D, while airborne |
 | Menu / pause | Esc |
 
-Click the game once to capture the mouse; Esc releases it and opens the menu. The camera swings round with the mouse and the dolphin turns to follow, so you swim where you look. With no key held, the dolphin drifts gently.
+Click the game once to capture the mouse; Esc releases it and opens the menu. The mouse works like a controller stick: move it to push the stick (faster = sharper turn), stop and it springs back to centre so the dolphin straightens out. Steering and camera behave exactly as with a controller. With no key held, the dolphin drifts gently.
 
 **Controller** and **Touch screen** steer with a stick, and the dolphin swims forward on its own:
 
@@ -102,7 +102,7 @@ js/
     followCamera.js  third-person orbit camera (smooths angles, not position)
   input/
     input.js         picks the active scheme; every scheme outputs {x, y, boost, jump}
-    keyboardMouse.js mouse aims (pointer lock), W A S D move
+    keyboardMouse.js mouse = virtual stick (pointer lock), W A S D move
     gamepad.js       Gamepad API: steering, buttons, menu navigation, rumble
     touch.js         floating joystick + Boost / Jump buttons
   dolphin/
@@ -162,8 +162,9 @@ Every number that affects how the dolphin moves is in `js/config.js`, with comme
 - `turnRate`: how sharply it turns
 - `leapSpeed`, `leapPitch` and `gravity`: how high and long jumps are
 - `CAMERA.distance` and `CAMERA.height`: how the camera follows
-- `CAMERA.aimYawResponse` (mouse) and `CAMERA.yawResponse` (stick and touch): how fast the camera swings round
-- `DOLPHIN.aimTurnGain` and `DOLPHIN.moveAccel`: how eagerly the dolphin turns to the mouse and speeds up with W
+- `CAMERA.yawResponse`: how fast the camera swings round behind the dolphin
+- `STICK_PUSH` and `STICK_RETURN` in `js/input/keyboardMouse.js`: how far the mouse pushes its virtual stick, and how fast it springs back
+- `DOLPHIN.moveAccel`: how quickly the dolphin speeds up with W
 - `DOLPHIN.rollSpring` and `DOLPHIN.rollDamping`: how the dolphin leans into turns (lower damping = more sway). The rest of its body motion (tail rhythm, head nod, glide) is in `animate()` in `js/dolphin/controller.js`
 
 ## Next steps (ideas)

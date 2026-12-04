@@ -97,12 +97,12 @@ function pause() {
   menu.show('pause');
 }
 function resume() { if (state === 'paused') enterPlay(); }
-function restart() { ctrl.reset(); follow.first = true; input.resetAim(); enterPlay(); }
+function restart() { ctrl.reset(); follow.first = true; input.resetMouse(); enterPlay(); }
 // back to the title screen (the dolphin starts fresh next time you press Play)
 function toMainMenu() {
   if (state !== 'paused') return;
   state = 'title';
-  ctrl.reset(); follow.first = true; input.resetAim();
+  ctrl.reset(); follow.first = true; input.resetMouse();
   input.kbm.unlock();
   $('hud').classList.add('hidden');
   body.classList.remove('playing', 'paused');
@@ -138,7 +138,7 @@ function frame(now) {
   else if (state === 'playing' && input.gamepad.pressed('START')) pause();
 
   const playing = state === 'playing';
-  const inp = playing ? input.update(dt, ctrl) : idleInput;
+  const inp = playing ? input.update(dt) : idleInput;
   const events = debug.paused || state === 'paused' ? [] : ctrl.update(dt, inp, time);
   for (const e of events) {
     if (e.type === 'breach') { fx.splash(e.x, e.z, e.power * 0.6, time); input.rumble(e.power * 0.3); }
@@ -150,7 +150,7 @@ function frame(now) {
   sound.onEvents(events, playing);
 
   dolphin.sync(ctrl);
-  if (!debug.freeCam) follow.update(dt, ctrl, time, playing || state === 'paused' ? input.out.aim : null);
+  if (!debug.freeCam) follow.update(dt, ctrl, time);
   world.update(dt, time, camera, ctrl.pos);
   fx.update(dt, time, ctrl);
   sound.update(dt, ctrl, camera.position.y < waveH(camera.position.x, camera.position.z, time), playing);

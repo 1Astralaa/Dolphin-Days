@@ -1,9 +1,7 @@
 // Third-person orbit camera. Instead of smoothing its position (which makes it cut across the
 // dolphin on fast turns), it smooths ANGLES around a softly-following pivot, so it always swings
 // round the dolphin at a steady distance.
-//  - mouse aim: the camera heading follows the mouse almost instantly (mouse-look), the dolphin
-//    turns to catch up.
-//  - stick / touch: the camera eases in behind the dolphin's heading.
+// The camera eases in behind the dolphin's heading, the same for every control scheme.
 // It also lags vertically during jumps (so they feel big), widens FOV with speed, never clips into
 // the sea floor / island and never sits exactly on the water line.
 import * as THREE from '../../lib/three.module.min.js';
@@ -26,20 +24,19 @@ export class FollowCamera {
 
   addShake(amount) { this.shake = Math.min(1, this.shake + amount); }
 
-  // view: optional { yaw, pitch } (mouse aim)
-  update(dt, d, t, view = null) {
+  update(dt, d, t) {
     const inAir = d.mode === 'air';
-    const targetYaw = view ? view.yaw : d.yaw;
-    const targetPitch = view ? view.pitch * C.aimPitchFollow : inAir ? 0 : d.pitch * 0.5;
+    const targetYaw = d.yaw;
+    const targetPitch = inAir ? 0 : d.pitch * 0.5;
     const targetDist = C.distance + Math.max(0, d.speed) * C.distanceSpeed;
 
     if (this.first) {
       this.yaw = targetYaw; this.pitch = targetPitch; this.dist = targetDist;
       this.pivot.set(d.pos.x, d.pos.y, d.pos.z);
     }
-    // angles: fast with the mouse, gentle "settle in behind" with a stick
-    this.yaw = dampAngle(this.yaw, targetYaw, view ? C.aimYawResponse : C.yawResponse, dt);
-    this.pitch = damp(this.pitch, targetPitch, view ? C.aimYawResponse : C.pitchResponse, dt);
+    // angles: a gentle "settle in behind"
+    this.yaw = dampAngle(this.yaw, targetYaw, C.yawResponse, dt);
+    this.pitch = damp(this.pitch, targetPitch, C.pitchResponse, dt);
     this.dist = damp(this.dist, targetDist, 2.5, dt);
     // pivot: follows the dolphin softly (absorbs bobbing; extra vertical lag in the air)
     this.pivot.x = damp(this.pivot.x, d.pos.x, C.pivotResponse, dt);

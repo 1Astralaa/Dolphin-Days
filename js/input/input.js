@@ -1,7 +1,7 @@
 // Input manager: one active control scheme at a time (chosen on the title screen, changeable in
 // the pause menu). Every scheme produces the same output, so gameplay code never cares which is used:
 //   { x: -1..1 (right +), y: -1..1 (up +), boost: bool, jump: bool (this frame) }
-// Mouse & keyboard additionally sets { aim: { yaw, pitch }, throttle } (see keyboardMouse.js).
+// Mouse & keyboard additionally sets { throttle: -1..1 (W/S), strafe: -1..1 (A/D) } (see keyboardMouse.js).
 import { KeyboardMouse } from './keyboardMouse.js';
 import { GamepadInput } from './gamepad.js';
 import { TouchInput } from './touch.js';
@@ -13,7 +13,7 @@ export class Input {
     this.gamepad = new GamepadInput();
     this.touch = new TouchInput(touchUi);
     this.devices = { kbm: this.kbm, gamepad: this.gamepad, touch: this.touch };
-    this.out = { x: 0, y: 0, boost: false, jump: false, aim: null, throttle: undefined };
+    this.out = { x: 0, y: 0, boost: false, jump: false, throttle: undefined, strafe: 0 };
     this.scheme = null;
     this.setScheme(settings.scheme);
     // stop long-press menus on mobile and the right-click menu (right click = jump)
@@ -32,17 +32,16 @@ export class Input {
   // Call every frame, also while a menu is open (controller menu navigation needs it).
   poll() { this.gamepad.poll(); }
 
-  // dolphin: the controller (read-only), used by mouse aiming
-  update(dt, dolphin) {
+  update(dt) {
     const o = this.out;
-    o.aim = null; o.throttle = undefined;
-    this.active.read(dt, o, dolphin);
-    if (this.settings.invertY && !o.aim) o.y = -o.y; // mouse aim applies invert itself
+    o.throttle = undefined; o.strafe = 0;
+    this.active.read(dt, o);
+    if (this.settings.invertY) o.y = -o.y;
     return o;
   }
 
-  // Re-point the mouse aim at the dolphin's heading (after a restart).
-  resetAim() { this.kbm.aimReady = false; }
+  // Centre the mouse's virtual stick (after a restart).
+  resetMouse() { this.kbm.resetStick(); }
 
   rumble(strength) { if (this.scheme === 'gamepad') this.gamepad.rumble(Math.min(1, strength)); }
 }

@@ -86,15 +86,16 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   // mouse steering: simulate captured-mouse movement (pointer lock can't engage headless)
   const look = await dd(page, async () => {
     const d = window.__dd, k = d.input.kbm; k.locked = true; document.body.classList.add('locked');
-    const yaw0 = k.aim.yaw;
-    for (let i = 0; i < 4; i++) document.dispatchEvent(new MouseEvent('mousemove', { movementX: 50, movementY: 0 }));
-    const aimTurn = Math.atan2(Math.sin(yaw0 - k.aim.yaw), Math.cos(yaw0 - k.aim.yaw));
-    await new Promise((r) => setTimeout(r, 1500));
-    const err = Math.atan2(Math.sin(d.ctrl.yaw - k.aim.yaw), Math.cos(d.ctrl.yaw - k.aim.yaw));
-    return { aimTurn, err };
+    const yaw0 = d.ctrl.yaw;
+    // move the mouse right steadily for 0.8 s, like pushing a stick right
+    await new Promise((r) => { let n = 0; const id = setInterval(() => { document.dispatchEvent(new MouseEvent('mousemove', { movementX: 25, movementY: 0 })); if (++n >= 16) { clearInterval(id); r(); } }, 50); });
+    const turned = Math.atan2(Math.sin(yaw0 - d.ctrl.yaw), Math.cos(yaw0 - d.ctrl.yaw));
+    const stickWhileMoving = d.input.kbm.stick.x;
+    await new Promise((r) => setTimeout(r, 1500)); // stop moving: the stick springs back
+    return { turned, stickWhileMoving, stickAfter: d.input.kbm.stick.x, rateAfter: d.ctrl.yawRate };
   });
-  check(look.aimTurn > 0.4, `moving the mouse right aims right (${look.aimTurn.toFixed(2)} rad)`);
-  check(Math.abs(look.err) < 0.1, `the dolphin turns to face the mouse aim (off by ${look.err.toFixed(2)})`);
+  check(look.turned > 0.4 && look.stickWhileMoving > 0.5, `moving the mouse right turns right like a stick (${look.turned.toFixed(2)} rad, stick ${look.stickWhileMoving.toFixed(2)})`);
+  check(Math.abs(look.stickAfter) < 0.05 && Math.abs(look.rateAfter) < 0.1, `stopping the mouse straightens out (stick ${look.stickAfter.toFixed(2)}, turn ${look.rateAfter.toFixed(2)})`);
 
   // W swims forward, releasing drifts to a stop (poll: headless frame rates vary a lot)
   const until = (fn, ms) => page.waitForFunction(fn, null, { timeout: ms, polling: 100 }).then(() => true, () => false);
@@ -115,13 +116,13 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   check(side > 1.5, `D swims sideways to the right (${side.toFixed(1)} m)`);
   await shot('03-mouse-steering');
 
-  // aim up with the mouse and swim to the surface
-  await dd(page, () => { for (let i = 0; i < 5; i++) document.dispatchEvent(new MouseEvent('mousemove', { movementX: 0, movementY: -30 })); });
+  // nudge the mouse up and swim to the surface
+  await dd(page, () => { window.__up = setInterval(() => document.dispatchEvent(new MouseEvent('mousemove', { movementX: 0, movementY: -4 })), 50); });
   await page.keyboard.down('KeyW');
   const surfaced = await until(() => window.__dd.ctrl.atSurface, 15000); // (it may hop out a moment later)
-  await dd(page, () => { const k = window.__dd.input.kbm; k.aim.pitch = 0; });
+  await dd(page, () => clearInterval(window.__up));
   await page.keyboard.up('KeyW');
-  check(surfaced, 'aiming up + W swims to the surface');
+  check(surfaced, 'mouse up + W swims to the surface');
   await wait(1000);
   await shot('04-surface');
 

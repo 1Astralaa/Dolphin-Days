@@ -138,15 +138,16 @@ test('dolphin model: finite, low-poly budget, faces point outwards', async () =>
   assert.equal(out, total, `outward faces ${out}/${total}`);
 });
 
-// ---------- mouse & keyboard "aim" mode ----------
-const aimInput = (over = {}) => ({ x: 0, y: 0, boost: false, jump: false, aim: { yaw: Math.PI, pitch: 0 }, throttle: 0, ...over });
+// ---------- mouse & keyboard: the mouse is a virtual stick (x / y), W/S = throttle, A/D = strafe ----------
+const aimInput = (over = {}) => ({ x: 0, y: 0, boost: false, jump: false, throttle: 0, strafe: 0, ...over });
 
-test('mouse aim: the dolphin turns to face the aimed direction', () => {
-  const c = new DolphinController();
-  const aim = { yaw: Math.PI / 2, pitch: -0.4 };
-  run(c, 2, () => aimInput({ aim, throttle: 1 }));
-  assert.ok(Math.abs(Math.atan2(Math.sin(c.yaw - aim.yaw), Math.cos(c.yaw - aim.yaw))) < 0.05, `yaw ${c.yaw}`);
-  assert.ok(Math.abs(c.pitch - aim.pitch) < 0.1, `pitch ${c.pitch}`);
+test('mouse & keyboard steers exactly like a controller stick', () => {
+  const a = new DolphinController(), b = new DolphinController();
+  const stick = (t) => ({ x: Math.sin(t * 1.3), y: Math.sin(t * 0.7) * 0.5, boost: false, jump: false });
+  run(a, 4, stick);
+  run(b, 4, (t) => ({ ...stick(t), throttle: 1, strafe: 0 }));
+  assert.ok(Math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y, a.pos.z - b.pos.z) < 0.01, 'same path');
+  assert.ok(Math.abs(a.yaw - b.yaw) < 1e-6 && Math.abs(a.roll - b.roll) < 1e-6, 'same turning and lean');
 });
 
 test('W/S: forward at cruise speed, drift with no key, backwards with S', () => {
@@ -163,7 +164,7 @@ test('W/S: forward at cruise speed, drift with no key, backwards with S', () => 
 test('A/D: swims sideways without turning', () => {
   const c = new DolphinController();
   const yaw0 = c.yaw, x0 = c.pos.x;
-  run(c, 2, () => aimInput({ x: 1, throttle: 0 }));   // D = right; facing -z, right is +x
+  run(c, 2, () => aimInput({ strafe: 1, throttle: 0 }));   // D = right; facing -z, right is +x
   assert.ok(c.pos.x > x0 + 4, `x ${x0} -> ${c.pos.x}`);
   assert.ok(Math.abs(Math.atan2(Math.sin(c.yaw - yaw0), Math.cos(c.yaw - yaw0))) < 0.05, `heading unchanged (${yaw0} -> ${c.yaw})`);
 });
@@ -182,13 +183,13 @@ test('mouse mode fuzz: stays sane', () => {
   const r = rng(7);
   let inp = aimInput();
   run(c, 180, () => {
-    if (r() < 0.03) inp = aimInput({ aim: { yaw: r() * 6.28 - 3.14, pitch: r() * 2 - 1 }, x: Math.round(r() * 2 - 1), throttle: Math.round(r() * 2 - 1), boost: r() < 0.3 });
+    if (r() < 0.03) inp = aimInput({ x: r() * 2 - 1, y: r() * 2 - 1, strafe: Math.round(r() * 2 - 1), throttle: Math.round(r() * 2 - 1), boost: r() < 0.3 });
     return { ...inp, jump: r() < 0.01 };
   });
 });
 
 // ---------------- living body motion (visual only) ----------------
-const aimAt = (c, throttle, extra = {}) => ({ x: 0, y: 0, boost: false, jump: false, aim: { yaw: c.yaw, pitch: 0 }, throttle, ...extra });
+const aimAt = (c, throttle, extra = {}) => ({ x: 0, y: 0, boost: false, jump: false, throttle, ...extra });
 
 test('body motion: stays small, never steers, and the lean settles', () => {
   const c = new DolphinController();

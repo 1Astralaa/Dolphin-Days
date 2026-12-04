@@ -3,6 +3,16 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.6.1',
+    date: '2026-12-04',
+    title: 'Mouse steering like a controller',
+    changes: [
+      'The mouse now works like a controller stick: move it to turn (faster = sharper), stop and the dolphin straightens out',
+      'Mouse & Keyboard uses the same smooth steering and camera as the controller',
+      'Move the mouse in the air to spin (A / D still work too)',
+    ],
+  },
+  {
     version: '0.6.0',
     date: '2026-12-04',
     title: 'Sound and music',

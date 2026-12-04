@@ -2,8 +2,8 @@
 // airborne arcs with spins, and re-entry. Pure logic with no rendering, so it can be tested in Node.
 //
 // Input: { x: -1..1 (right +), y: -1..1 (up +), boost: bool, jump: bool (pressed this frame) }
-// Optional "aim" mode (mouse & keyboard): { aim: { yaw, pitch }, throttle: -1..1 } -> the dolphin
-// turns towards the aimed direction, W/S (throttle) move forward/back and x (A/D) swims sideways.
+// Optional (mouse & keyboard): { throttle: -1..1 } W/S forward / back (no key = drift; without it
+// the dolphin always cruises), { strafe: -1..1 } A/D swim sideways (and spin in the air).
 // Frame: yaw 0 faces +Z; forward = (sin yaw cos pitch, sin pitch, cos yaw cos pitch).
 import { DOLPHIN as C, WORLD } from '../config.js';
 import { clamp, damp, dampAngle, lerp, wrapAngle, range, TAU } from '../core/utils.js';
@@ -64,44 +64,33 @@ export class DolphinController {
     this.boosting = input.boost || leaping;
 
     // speed
-    const aiming = !!input.aim;
-    const throttle = aiming ? (input.throttle || 0) : 1;
+    const keys = input.throttle !== undefined;
+    const throttle = keys ? input.throttle : 1;
     let target;
     if (leaping) target = C.leapSpeed;
     else if (input.boost && throttle >= 0) target = C.boostSpeed;
     else if (throttle > 0) target = C.cruiseSpeed * throttle;
     else if (throttle < 0) target = C.backSpeed * throttle;   // swim backwards
     else target = C.idleSpeed;                               // gentle drift when not moving
-    const rate = aiming && !this.boosting
+    const rate = keys && !this.boosting
       ? (target > this.speed ? C.moveAccel : C.moveDrag)      // W / S: quick, easy starts and stops
       : target > this.speed ? (this.boosting ? C.boostAccel : C.accel) : C.drag;
     this.speed = damp(this.speed, target, rate, dt);
     this.target = target;
-    this.strafe = aiming ? input.x : 0;
+    this.strafe = input.strafe || 0;
     if (leaping) this.speed = Math.max(this.speed, lerp(C.cruiseSpeed, C.leapSpeed, 0.75));
 
     // steering: tighter turns when slow, wider when fast
     const fast = clamp((this.speed - C.cruiseSpeed) / (C.boostSpeed - C.cruiseSpeed), 0, 1);
-    let targetYawRate, pitchTarget, lean;
-    if (aiming) {
-      // turn towards where the mouse points, as fast as the dolphin can
-      const err = wrapAngle(input.aim.yaw - this.yaw);
-      const maxRate = lerp(C.aimTurnRate, C.turnRateFast * 1.4, fast);
-      targetYawRate = clamp(err * C.aimTurnGain, -maxRate, maxRate);
-      pitchTarget = clamp(input.aim.pitch, -C.pitchMax, C.pitchMax);
-      // bank from the dolphin's actual (smoothed) turning, so small mouse wiggles don't wobble it
-      lean = clamp(-this.yawRate / C.aimTurnRate, -1, 1) * 0.9 + input.x * 0.5;
-    } else {
-      targetYawRate = -input.x * lerp(C.turnRate, C.turnRateFast, fast);
-      pitchTarget = input.y * C.pitchMax;
-      lean = input.x;
-    }
-    this.yawRate = damp(this.yawRate, targetYawRate, aiming ? 10 : 8, dt);
+    const targetYawRate = -input.x * lerp(C.turnRate, C.turnRateFast, fast);
+    let pitchTarget = input.y * C.pitchMax;
+    const lean = input.x + this.strafe * 0.5;
+    this.yawRate = damp(this.yawRate, targetYawRate, 8, dt);
     this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
 
     if (leaping) pitchTarget = Math.max(pitchTarget, C.leapPitch);
     const prevPitch = this.pitch;
-    this.pitch = damp(this.pitch, pitchTarget, leaping ? 7 : aiming ? C.aimPitchResponse : C.pitchResponse, dt);
+    this.pitch = damp(this.pitch, pitchTarget, leaping ? 7 : C.pitchResponse, dt);
 
     // bank into turns (a soft spring: leans in, overshoots a touch and settles, like a real body),
     // and settle any leftover spin from a jump
@@ -114,9 +103,9 @@ export class DolphinController {
     let nx = this.pos.x + f.x * this.speed * dt;
     let ny = this.pos.y + f.y * this.speed * dt;
     let nz = this.pos.z + f.z * this.speed * dt;
-    if (aiming && input.x) {
+    if (this.strafe) {
       // swim sideways (A / D): right = (-cos yaw, 0, sin yaw)
-      const side = input.x * C.strafeSpeed * dt;
+      const side = this.strafe * C.strafeSpeed * dt;
       nx += -Math.cos(this.yaw) * side; nz += Math.sin(this.yaw) * side;
     }
     this.forced = false;
@@ -189,10 +178,11 @@ export class DolphinController {
 
   // ---------------- airborne ----------------
   fly(dt, input, t) {
+    const sx = clamp(input.x + (input.strafe || 0), -1, 1); // mouse / stick or A / D
     const v = this.vel;
     v.y -= C.gravity * dt;
     // a little steering in the air: rotate the horizontal velocity
-    const turn = -input.x * C.airTurnRate * dt;
+    const turn = -sx * C.airTurnRate * dt;
     const cs = Math.cos(turn), sn = Math.sin(turn);
     const vx = v.x * cs + v.z * sn, vz = -v.x * sn + v.z * cs;
     v.x = vx; v.z = vz;
@@ -205,11 +195,11 @@ export class DolphinController {
     this.pitch = damp(this.pitch, Math.atan2(v.y, Math.max(horiz, 0.5)), 10, dt); // nose follows the arc
 
     // spins: steer in the air to barrel-roll
-    this.spinVel = damp(this.spinVel, input.x * C.airSpinRate, 5, dt);
+    this.spinVel = damp(this.spinVel, sx * C.airSpinRate, 5, dt);
     const dRoll = this.spinVel * dt;
     this.roll += dRoll;
     this.air.spin += dRoll;
-    if (Math.abs(input.x) < 0.1) this.roll = dampAngle(this.roll, 0, 2, dt);
+    if (Math.abs(sx) < 0.1) this.roll = dampAngle(this.roll, 0, 2, dt);
 
     this.air.time += dt;
     this.air.maxY = Math.max(this.air.maxY, this.pos.y);
