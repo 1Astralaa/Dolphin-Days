@@ -205,7 +205,9 @@ export class Menu {
     const list = this.q('#achList');
     list.textContent = '';
     const set = SETS.find((x) => x.id === this.achSet);
-    if (set.soon) { const d = document.createElement('div'); d.className = 'ach-soon'; d.textContent = set.soon; list.append(d); }
+    // a note above the list (outside it, so every row in the list stays the same height)
+    this.q('#achSoon')?.remove();
+    if (set.soon) { const d = document.createElement('div'); d.id = 'achSoon'; d.className = 'ach-soon'; d.textContent = set.soon; list.before(d); }
     for (const a of ACHIEVEMENTS.filter((x) => x.set === this.achSet)) {
       const got = this.ach.isUnlocked(a.id);
       const d = document.createElement('div');
@@ -214,16 +216,16 @@ export class Menu {
       d.querySelector('.ic').textContent = a.icon;
       d.querySelector('b').textContent = a.name;
       d.querySelector('small').textContent = a.desc;
-      if (!got && a.goal > 1 && !set.soon) {
-        const v = this.ach.progress(a, ctx);
-        const fmt = (n) => (a.unit === 'm' && a.goal >= 1000 ? `${(n / 1000).toFixed(1)} km` : `${Number.isInteger(n) ? n : n.toFixed(1)}${a.unit === 'km' ? '' : a.unit ? ` ${a.unit}` : ''}`);
-        const goalTxt = a.unit === 'm' && a.goal >= 1000 ? `${a.goal / 1000} km` : `${a.goal}${a.unit ? ` ${a.unit}` : ''}`;
-        const p = document.createElement('small'); p.textContent = `${fmt(v)} / ${goalTxt}`;
-        const bar = document.createElement('div'); bar.className = 'bar';
-        const fill = document.createElement('div'); fill.style.width = `${Math.round(v / a.goal * 100)}%`; bar.append(fill);
-        const row = document.createElement('div'); row.className = 'prog'; row.append(p, bar);
-        d.lastChild.append(row);
-      }
+      d.title = a.desc;
+      // every card has the same layout: name, description, then a progress line with its bar
+      const v = got ? a.goal : set.soon ? 0 : this.ach.progress(a, ctx);
+      const fmt = (n) => (a.unit === 'm' && a.goal >= 1000 ? `${(n / 1000).toFixed(1)} km` : `${Number.isInteger(n) ? n : n.toFixed(1)}${a.unit ? ` ${a.unit}` : ''}`);
+      const p = document.createElement('small');
+      p.textContent = got ? 'Unlocked' : set.soon ? 'Coming soon' : a.goal > 1 ? `${fmt(v)} / ${fmt(a.goal)}` : 'Not yet';
+      const bar = document.createElement('div'); bar.className = 'bar';
+      const fill = document.createElement('div'); fill.style.width = `${Math.round(v / a.goal * 100)}%`; bar.append(fill);
+      const row = document.createElement('div'); row.className = 'prog'; row.append(p, bar);
+      d.lastChild.append(row);
       list.append(d);
     }
   }

@@ -235,7 +235,7 @@ body[data-scheme="touch"].playing #touch { display: block; }
 #menu .tabs button { padding: 6px 12px; font-size: 14px; border-radius: 999px; }
 #menu .tabs button.on { background: rgba(127, 246, 234, 0.22); border-color: #7ff6ea; }
 .tabs button .count { font-size: 12px; }
-.ach-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 8px; max-height: min(56vh, 460px); overflow-y: auto; text-align: left; padding: 2px; }
+.ach-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); grid-auto-rows: 1fr; gap: 8px; max-height: min(56vh, 460px); overflow-y: auto; text-align: left; padding: 2px; }
 .ach { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; background: rgba(5, 40, 60, 0.45); border: 2px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 8px 10px; }
 .ach .ic { font-size: 24px; text-align: center; filter: grayscale(1); opacity: 0.45; }
 .ach b { display: block; font-size: 15px; }
@@ -243,6 +243,9 @@ body[data-scheme="touch"].playing #touch { display: block; }
 .ach .bar { margin-top: 5px; height: 5px; }
 .ach .prog { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .ach .prog small { flex: none; }
+.ach > div:last-child > small:first-of-type { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line, so every card is the same height */
+.ach > div:last-child { min-width: 0; }
+.ach.got .bar div { background: #ffd36e; }
 .ach .prog .bar { flex: 1; margin-top: 0; }
 .ach .bar div { height: 100%; background: linear-gradient(90deg, #7ff6ea, #ffd36e); }
 .ach.got { border-color: rgba(255, 211, 110, 0.75); background: rgba(70, 60, 20, 0.45); }

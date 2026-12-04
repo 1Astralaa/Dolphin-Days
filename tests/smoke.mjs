@@ -69,7 +69,7 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await page.click('#achTabs [data-set="tricks"]');
   check(/First Leap/.test(await page.textContent('#achList')) && !/Explorer/.test(await page.textContent('#achList')), 'the Tricks tab only shows trick achievements');
   await page.click('#achTabs [data-set="story"]');
-  check(/Story mode/.test(await page.textContent('#achList')), 'the Story set says it arrives with Story mode');
+  check(/Story mode/.test(await page.textContent('#achSoon')), 'the Story set says it arrives with Story mode');
   await shot('01b-achievements');
   await page.click('#achBack');
   await page.click('#creditsBtn');
@@ -156,6 +156,7 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await wait(250);
   await shot('05-jump');
   await wait(2500);
+  await page.waitForFunction(() => window.__dd.ach.isUnlocked('leap'), null, { timeout: 8000 }).catch(() => {});
   check(await dd(page, () => window.__dd.ach.isUnlocked('leap')), 'the first jump unlocks "First Leap"');
   check(await page.isVisible('#achPop') && /First Leap/.test(await page.textContent('#achPop')), 'an achievement pop-up appears');
 

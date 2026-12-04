@@ -9,6 +9,7 @@ export const CHANGELOG = [
     changes: [
       'What\'s new is now a list of updates: tap one to see what changed in it',
       'Achievement cards are a little smaller on phones, with the progress shown beside its bar',
+      'Every achievement card is now the same size, with a progress line on each one (Unlocked, Not yet, or how far you are)',
     ],
   },
   {
