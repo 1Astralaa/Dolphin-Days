@@ -230,6 +230,7 @@ export function ui(ctx, out, t, kind) {
     case 'lose': [659, 587, 523].forEach((f, i) => note(ctx, out, t + i * 0.16, f, 0.1, 0.35)); break;
     case 'shell': [1568, 2093, 2637].forEach((f, i) => note(ctx, out, t + i * 0.05, f, 0.08, 0.25)); break;
     case 'discover': [523, 659, 784, 1046, 1318].forEach((f, i) => note(ctx, out, t + i * 0.09, f, 0.1, i === 4 ? 0.9 : 0.3)); break;
+    case 'achieve': [784, 1046, 1318, 1568, 2093].forEach((f, i) => note(ctx, out, t + i * 0.07, f, 0.1, i === 4 ? 1 : 0.25)); note(ctx, out, t + 0.35, 1046, 0.06, 1); break;
     case 'trick': note(ctx, out, t, 1175, 0.08, 0.15); note(ctx, out, t + 0.05, 1760, 0.07, 0.2); break;
     default: note(ctx, out, t, 784, 0.11, 0.18); break;
   }

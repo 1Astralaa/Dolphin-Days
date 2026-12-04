@@ -3,6 +3,18 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.10.0',
+    date: '2026-12-04',
+    title: 'Achievements',
+    changes: [
+      'New: 29 achievements in four separate sets: Free Roam, Tricks, Challenges and Story',
+      'Each set has its own tab, with a progress bar for the ones you are working towards',
+      'A pop-up and a little fanfare when you unlock one; everything is saved',
+      'Story achievements are ready and will unlock once Story mode arrives',
+      'Tidier menu on phones: smaller title and buttons, and the control options moved to a new Settings screen',
+    ],
+  },
+  {
     version: '0.9.0',
     date: '2026-12-04',
     title: 'A whole archipelago',

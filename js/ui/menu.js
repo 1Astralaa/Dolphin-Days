@@ -5,6 +5,7 @@ import { CHANGELOG, GAME_VERSION } from '../changelog.js';
 import { MUSIC_CREDITS } from '../audio/sound.js';
 import { CHALLENGES, fmtTime, ordinal, medalName } from '../modes/challenges.js';
 import { drawMap } from './map.js';
+import { SETS, ACHIEVEMENTS } from '../modes/achievements.js';
 
 const HELP = {
   kbm: [
@@ -31,8 +32,9 @@ const HELP = {
 };
 
 export class Menu {
-  constructor(root, { input, settings, sound, progress, mapInfo, onPlay, onResume, onRestart, onMainMenu, onFreeSwim, onChallenge }) {
+  constructor(root, { input, settings, sound, progress, mapInfo, achievements, achContext, onPlay, onResume, onRestart, onMainMenu, onFreeSwim, onChallenge }) {
     this.mapInfo = mapInfo;
+    this.ach = achievements; this.achContext = achContext; this.achSet = SETS[0].id;
     this.progress = progress;
     this.sound = sound;
     this.root = root;
@@ -56,6 +58,10 @@ export class Menu {
     this.q('#modesBack').addEventListener('click', () => this.back());
     this.q('#chalBack').addEventListener('click', () => this.back());
     this.q('#mapBtn').addEventListener('click', () => this.openMap());
+    for (const id of ['#settingsBtn', '#pauseSettingsBtn']) this.q(id).addEventListener('click', () => this.openView('settings', '#settingsBack'));
+    this.q('#settingsBack').addEventListener('click', () => this.back());
+    this.q('#achBtn').addEventListener('click', () => this.openAchievements());
+    this.q('#achBack').addEventListener('click', () => this.back());
     this.q('#mapBack').addEventListener('click', () => this.back());
     this.q('#retryBtn').addEventListener('click', () => this.cb.onChallenge(this.lastChallenge));
     this.q('#resListBtn').addEventListener('click', () => { this.cb.onMainMenu(); this.openChallenges(); });
@@ -105,6 +111,8 @@ export class Menu {
     if (v === 'challenges') return this.q('#chalList button') || this.q('#chalBack');
     if (v === 'results') return this.q('#retryBtn');
     if (v === 'map') return this.q('#mapBack');
+    if (v === 'settings') return this.q('#settingsBack');
+    if (v === 'achievements') return this.q('#achTabs button.on') || this.q('#achBack');
     return this.q(this.mode === 'title' ? '#playBtn' : '#resumeBtn');
   }
 
@@ -146,6 +154,55 @@ export class Menu {
     this.root.dataset.view = view;
     this.render();
     if (this.input.gamepad.connected) this.focus(backSel ? this.q(backSel) : this.primaryButton());
+  }
+
+  // ---------- achievements ----------
+  openAchievements() {
+    this.buildAchievements();
+    this.openView('achievements');
+  }
+  buildAchievements() {
+    if (!this.ach) return;
+    const ctx = this.achContext();
+    const all = this.ach.count();
+    this.q('#achTotal').textContent = `${all.got} / ${all.total}`;
+    const tabs = this.q('#achTabs');
+    tabs.textContent = '';
+    for (const set of SETS) {
+      const b = document.createElement('button');
+      const c = this.ach.count(set.id);
+      b.dataset.set = set.id;
+      b.setAttribute('role', 'tab');
+      b.className = set.id === this.achSet ? 'on' : '';
+      b.innerHTML = `<span></span> <span class="count"></span>`;
+      b.firstChild.textContent = `${set.icon} ${set.name}`;
+      b.lastChild.textContent = `${c.got}/${c.total}`;
+      b.addEventListener('click', () => { this.achSet = set.id; this.buildAchievements(); if (this.input.gamepad.connected) this.focus(this.q(`#achTabs [data-set="${set.id}"]`)); });
+      tabs.append(b);
+    }
+    const list = this.q('#achList');
+    list.textContent = '';
+    const set = SETS.find((x) => x.id === this.achSet);
+    if (set.soon) { const d = document.createElement('div'); d.className = 'ach-soon'; d.textContent = set.soon; list.append(d); }
+    for (const a of ACHIEVEMENTS.filter((x) => x.set === this.achSet)) {
+      const got = this.ach.isUnlocked(a.id);
+      const d = document.createElement('div');
+      d.className = `ach${got ? ' got' : ''}`;
+      d.innerHTML = '<div class="ic"></div><div><b></b><small></small></div>';
+      d.querySelector('.ic').textContent = a.icon;
+      d.querySelector('b').textContent = a.name;
+      d.querySelector('small').textContent = a.desc;
+      if (!got && a.goal > 1 && !set.soon) {
+        const v = this.ach.progress(a, ctx);
+        const fmt = (n) => (a.unit === 'm' && a.goal >= 1000 ? `${(n / 1000).toFixed(1)} km` : `${Number.isInteger(n) ? n : n.toFixed(1)}${a.unit === 'km' ? '' : a.unit ? ` ${a.unit}` : ''}`);
+        const goalTxt = a.unit === 'm' && a.goal >= 1000 ? `${a.goal / 1000} km` : `${a.goal}${a.unit ? ` ${a.unit}` : ''}`;
+        const p = document.createElement('small'); p.textContent = `${fmt(v)} / ${goalTxt}`;
+        const bar = document.createElement('div'); bar.className = 'bar';
+        const fill = document.createElement('div'); fill.style.width = `${Math.round(v / a.goal * 100)}%`; bar.append(fill);
+        d.lastChild.append(p, bar);
+      }
+      list.append(d);
+    }
   }
 
   // ---------- map ----------
@@ -236,7 +293,8 @@ export class Menu {
     if (from === 'results') { this.cb.onMainMenu(); this.openChallenges(); return; }
     this.root.dataset.view = from === 'challenges' ? 'modes' : 'main';
     this.render();
-    const to = { credits: '#creditsBtn', news: '#newsBtn', modes: '#playBtn', challenges: '#chalBtn', map: '#mapBtn' }[from];
+    const to = { credits: '#creditsBtn', news: '#newsBtn', modes: '#playBtn', challenges: '#chalBtn', map: '#mapBtn', achievements: '#achBtn',
+      settings: this.mode === 'pause' ? '#pauseSettingsBtn' : '#settingsBtn' }[from];
     if (this.input.gamepad.connected) this.focus(this.q(to) || this.primaryButton());
   }
   closeNews() { this.back(); }
@@ -270,6 +328,7 @@ export class Menu {
     this.q('#musicVal').textContent = s.musicVol;
     this.q('#sfxVal').textContent = s.sfxVol;
     this.q('#medalCount').textContent = this.medalCount();
+    if (this.ach) { const c = this.ach.count(); this.q('#achCount').textContent = `${c.got}/${c.total}`; }
     this.renderPadStatus();
   }
 

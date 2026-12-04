@@ -12,7 +12,8 @@ import { loadSettings } from './core/settings.js';
 import { VERSION } from './version.js';
 import { GAME_VERSION } from './changelog.js';
 import { Sound } from './audio/sound.js';
-import { waveH } from './world/heights.js';
+import { waveH, ARCH } from './world/heights.js';
+import { Achievements, loadAchievements } from './modes/achievements.js';
 import { ChallengeRun, challengeById, loadProgress, saveResult } from './modes/challenges.js';
 import { ChallengeView } from './modes/challengeView.js';
 import { Explore, loadExplore, SHELLS } from './modes/explore.js';
@@ -80,6 +81,26 @@ let run = null, resultsTimer = 0;
 const explore = new Explore(loadExplore());
 const shells = new ShellsView(scene);
 shells.sync(explore);
+const ach = new Achievements(loadAchievements());
+const achCtx = () => ({ explore, progress });
+const achQueue = [];
+let achTimer = 0, achSaveTimer = 0;
+// show unlocked achievements one at a time
+function updateAchievements(dt) {
+  if (state === 'playing' || state === 'results') for (const a of ach.check(achCtx())) achQueue.push(a);
+  if ((achSaveTimer -= dt) <= 0) { achSaveTimer = 5; ach.persist(); }
+  if (achTimer > 0 && (achTimer -= dt) <= 0) $('achPop').classList.remove('show');
+  if (achTimer <= 0 && achQueue.length) {
+    const a = achQueue.shift();
+    const pop = $('achPop');
+    pop.querySelector('.ic').textContent = a.icon;
+    pop.querySelector('b').textContent = a.name;
+    pop.classList.remove('show'); void pop.offsetWidth; pop.classList.add('show');
+    sound.ui('achieve'); input.rumble(0.2);
+    ach.persist(true);
+    achTimer = 3.2;
+  }
+}
 function updateShellHud() { $('hudShells').textContent = `Golden shells ${explore.shellCount} / ${SHELLS.length}`; }
 updateShellHud();
 
@@ -141,6 +162,7 @@ function pause() {
   sound.setPaused(true);
   input.kbm.unlock();
   menu.show('pause');
+  ach.persist();
 }
 function resume() { if (state === 'paused') enterPlay(); }
 function restart() {
@@ -171,11 +193,12 @@ function showResults() {
   sound.setPaused(true);
   const r = run.result;
   const best = saveResult(progress, r);
+  ach.add('challengesDone');
   menu.showResults(run.def, r, best);
 }
 
 const menu = new Menu($('menu'), {
-  input, settings, sound, progress, onPlay: start,
+  input, settings, sound, progress, onPlay: start, achievements: ach, achContext: achCtx,
   mapInfo: () => ({ explore, pos: ctrl.pos, yaw: ctrl.yaw, shellTotal: SHELLS.length }), onResume: resume, onRestart: restart, onMainMenu: toMainMenu,
   onFreeSwim: startFree, onChallenge: startChallenge,
 });
@@ -214,6 +237,7 @@ function frame(now) {
   for (const e of events) {
     if (e.type === 'breach') { fx.splash(e.x, e.z, e.power * 0.6, time); input.rumble(e.power * 0.3); }
     if (e.type === 'blow') fx.blow(e.x, e.y, e.z);
+    if (e.type === 'splash') ach.onSplash(e);
     if (e.type === 'splash') { fx.splash(e.x, e.z, e.power, time); fx.bubbleBurst(e.x, -1, e.z, 25); follow.addShake(e.power * 0.6); input.rumble(e.power * 0.8); }
     if (e.type === 'bump') { follow.addShake(0.3); input.rumble(0.4); }
     if (e.type === 'respawn') {
@@ -232,7 +256,7 @@ function frame(now) {
       if (e.type === 'count') sound.ui('tick');
       if (e.type === 'go') { sound.ui('go'); input.rumble(0.3); }
       if (e.type === 'ring') { sound.ui('ring'); fx.bubbleBurst(e.x, Math.min(e.y, -0.5), e.z, 16); input.rumble(0.25); if (e.bonus) hud.show(`+${e.bonus.toFixed(1)} s`); }
-      if (e.type === 'trick') { sound.ui('trick'); hud.show(`+${e.points}${e.combo > 1 ? `  x${e.combo} combo!` : ''}`, e.combo > 1 || e.spins >= 2); }
+      if (e.type === 'trick') { ach.max('maxCombo', e.combo || 1); sound.ui('trick'); hud.show(`+${e.points}${e.combo > 1 ? `  x${e.combo} combo!` : ''}`, e.combo > 1 || e.spins >= 2); }
       if (e.type === 'finish') {
         const r = e.result;
         sound.ui(r.medal >= 0 ? 'finish' : 'lose');
@@ -242,6 +266,12 @@ function frame(now) {
     }
     if (run.state === 'done' && state === 'playing' && (resultsTimer -= dt) <= 0) showResults();
   }
+  // achievement stats
+  if (playing && !debug.paused) {
+    if (ctrl.mode === 'swim') { ach.add('distance', ctrl.speed * dt); ach.max('maxDepth', -ctrl.pos.y); }
+    else if (ctrl.pos.y > 1 && Math.hypot(ctrl.pos.x - ARCH.x, ctrl.pos.z - ARCH.z) < 7) ach.max('arch', 1);
+  }
+  updateAchievements(dt);
   // free swim: discoveries and shells
   if (!run && playing) {
     for (const e of explore.update(ctrl.pos)) {
@@ -278,7 +308,7 @@ else if (params.get('challenge')) startChallenge(params.get('challenge'));
 
 // handles for automated tests / debugging in the console
 window.__dd = {
-  THREE, scene, camera, renderer, ctrl, input, follow, world, menu, debug, settings, sound, progress, chalView, explore, shells,
+  THREE, scene, camera, renderer, ctrl, input, follow, world, menu, debug, settings, sound, progress, chalView, explore, shells, ach,
   get run() { return run; }, startChallenge, startFree,
   get state() { return state; }, pause, resume, get fps() { return perf.fps; },
 };

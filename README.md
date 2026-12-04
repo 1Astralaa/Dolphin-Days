@@ -96,6 +96,23 @@ Press **Play** to choose a mode:
 
 - **Story** and **Open World** are coming next.
 
+### Achievements
+
+**Achievements** on the title screen lists 29 achievements in four separate sets, each in its own tab:
+
+| Set | Examples |
+|---|---|
+| 🧭 Free Roam | discover places, collect golden shells, dive 40 m deep, jump through Arch Rock, swim 10 km |
+| 🐬 Tricks | first leap, double and triple spins, big air, long hang time, 100 jumps |
+| 🏅 Challenges | first gold, beat Rio, win the Reef Cup, a 3x trick combo, a medal (or gold) in every challenge |
+| 📖 Story | unlock with Story mode (coming soon) |
+
+Unlocked achievements and the stats behind them are saved in the browser. They're defined in `js/modes/achievements.js`; `tests/achievements.test.mjs` checks them, including that the hardest trick goals can really be reached.
+
+### Settings
+
+Controls, invert up/down, music and sound volume are on the **Settings** screen (from the title screen or the pause menu).
+
 The next ring is gold, with a beam of light above it. An arrow under the clock points to it when it's off screen. Challenges, courses, medal times and rival speeds are in `js/modes/challenges.js`. `tests/challenges.test.mjs` checks them with an autopilot that drives the real dolphin: every course can be finished, the autopilot earns gold and beats the rivals, and a slower swimmer doesn't.
 
 ## Sound and music
@@ -153,16 +170,18 @@ js/
   fx/splash.js       spray, foam rings and bubbles (fixed-size pools)
   ui/hud.js          depth / speed readout and jump toasts
   ui/map.js          the map screen
-  ui/menu.js         title screen, mode picker, challenge list, results, pause menu, control-scheme picker
+  ui/menu.js         title screen, mode picker, challenge list, results, pause menu, settings, achievements
   modes/
     challenges.js    the challenges: courses, rules, rival racing, scoring, medals, saved bests (runs in Node)
     challengeView.js rings, light beam, rivals with name tags, challenge HUD and countdown
     explore.js       Free Swim goals: place discoveries and golden shells (runs in Node)
     exploreView.js   the golden shells
+    achievements.js  achievement sets, goals, stats and unlocking (runs in Node)
 tools/stamp.py       version-stamps a copy of the site for publishing (cache-busting)
 .github/workflows/   GitHub Pages publishing
 tests/
   sim.test.mjs       headless gameplay + model tests (Node)
+  achievements.test.mjs  achievement sets and unlocking (Node)
   challenges.test.mjs challenge courses, medals and rivals, checked with an autopilot (Node)
   smoke.mjs          browser test: plays with each control scheme (simulated controller too), checks for errors
 ```
