@@ -359,7 +359,7 @@ function frame(now) {
     if (story.dialog && inp.jump) storyAdvance();                       // jump / A / the touch jump button continue a conversation
     if (storyView.prompting) storyView.pollPad(input.gamepad);
     if (story.inputLocked || story.state === 'done') inp = holdInput;   // stay put while talking
-    else if (ctrl.mode === 'swim') inp = { ...inp, flow: story.flow(ctrl.pos) }; // currents carry you along
+    else if (ctrl.mode === 'swim') inp = { ...inp, flow: story.flow(ctrl.pos, ctrl.yaw) }; // currents carry you along
   }
   const events = debug.paused || state === 'paused' ? [] : ctrl.update(dt, inp, time);
   for (const e of events) {

@@ -19,7 +19,7 @@ const rockPart = (r, x, y, z, s, seed) => part(jitterVerts(new THREE.Dodecahedro
 
 // Coral spread over a big area goes into a grid of places, so far-off patches can be hidden.
 class GridPlace {
-  constructor(id, size, far) { this.id = id; this.size = size; this.far = far; this.cells = new Map(); this.solid = 'solid'; this.sea = 'sea'; this.veg = 'veg'; this.solid2 = 'solid2'; }
+  constructor(id, size, far) { this.id = id; this.size = size; this.far = far; this.cells = new Map(); this.solid = 'solid'; this.sea = 'sea'; this.veg = 'veg'; this.solid2 = 'solid2'; this.rock = 'rock'; this.rock2 = 'rock2'; }
   put(list, parts, x, z, o) {
     const k = `${Math.floor(x / this.size)},${Math.floor(z / this.size)}`;
     if (!this.cells.has(k)) {
@@ -53,7 +53,7 @@ function cave(r) {
       parts.push(rockPart(r, x, (groundH(x, z) + CAVE.y) / 2, z, range(r, 1.6, 2.2), u * 7 + sgn));
     }
   }
-  P.solid.push(...parts);
+  P.rock.push(...parts);
   // glowing anemones at both mouths and sponges on the walls
   for (const end of [-1, 1]) for (let i = 0; i < 7; i++) {
     const x = CAVE.x + ax * end * (CAVE.len / 2 + range(r, 0, 3)) + px * range(r, -4, 4), z = CAVE.z + az * end * (CAVE.len / 2 + range(r, 0, 3)) + pz * range(r, -4, 4);
@@ -71,10 +71,10 @@ function wreck(r) {
   for (let z = -7; z < 6; z += 1.1) if (r() < 0.7) ship.push(part(new THREE.BoxGeometry(5.8 * (1 - Math.abs(z) / 12), 0.12, 0.9), pick(r, WOOD), mat([0, 0.15, z])));
   ship.push(part(new THREE.BoxGeometry(3.8, 1.8, 3), pick(r, WOOD), mat([0, 1, -6.4])));
   ship.push(part(new THREE.CylinderGeometry(0.26, 0.32, 6, 6), '#5a3e2a', mat([0, 3, 1.5], [0.1, 0, 0.2])));
-  P.put(P.solid2, ship, pl.x, pl.z, { y: groundH(pl.x, pl.z) + 1.2, rot: 2.2, tilt: [0.1, -0.35] });
+  P.put(P.rock2, ship, pl.x, pl.z, { y: groundH(pl.x, pl.z) + 1.2, rot: 2.2, tilt: [0.1, -0.35] });
   for (let i = 0; i < 9; i++) {
     const a = r() * TAU, d = range(r, 6, 14), x = pl.x + Math.cos(a) * d, z = pl.z + Math.sin(a) * d;
-    P.put(P.solid, [part(new THREE.BoxGeometry(1, 1, 1), (cx, cy, cz, f) => (f % 4 ? '#8a6a45' : '#6f5236'), mat([0, 0.4, 0], [r(), r() * 3, r() * 0.4]), 0.08, r)], x, z, { s: range(r, 0.8, 1.3) });
+    P.put(P.rock, [part(new THREE.BoxGeometry(1, 1, 1), (cx, cy, cz, f) => (f % 4 ? '#8a6a45' : '#6f5236'), mat([0, 0.4, 0], [r(), r() * 3, r() * 0.4]), 0.08, r)], x, z, { s: range(r, 0.8, 1.3) });
   }
   reefAround(P, r, pl.x, pl.z, 3, 26, 360, { maxDepth: 40, density: 2.5 });
   return P;
@@ -90,7 +90,7 @@ function kelpGrove(r) {
   }
   for (let i = 0; i < 25; i++) {
     const a = r() * TAU, d = r() * 26, x = pl.x + Math.cos(a) * d, z = pl.z + Math.sin(a) * d;
-    if (r() < 0.5) P.put(P.solid, R.rock(r), x, z, { rot: r() * TAU, dy: -0.2 });
+    if (r() < 0.5) P.put(P.rock, R.rock(r), x, z, { rot: r() * TAU, dy: -0.2 });
     else P.put(P.sea, R.weed(r, true), x, z, { rot: r() * TAU });
   }
   return P;
@@ -103,7 +103,7 @@ function islands(r) {
     if (isle.rocky) {
       for (let i = 0; i < 16; i++) {
         const a = r() * TAU, d = range(r, 2, isle.r * 1.3), x = isle.x + Math.cos(a) * d, z = isle.z + Math.sin(a) * d;
-        P.solid.push(rockPart(r, x, groundH(x, z) + 0.4, z, range(r, 1, 2.6), i + isle.r));
+        P.rock.push(rockPart(r, x, groundH(x, z) + 0.4, z, range(r, 1, 2.6), i + isle.r));
       }
       for (let i = 0; i < 40; i++) {
         const a = r() * TAU, d = Math.sqrt(r()) * isle.r, x = isle.x + Math.cos(a) * d, z = isle.z + Math.sin(a) * d;
@@ -112,7 +112,7 @@ function islands(r) {
     } else {
       const big = isle.id === 'palmkey';
       dressIsland(P, isle, r, { palms: big ? 12 : 4, bushes: big ? 12 : 4, flowers: big ? 18 : 6, grass: big ? 140 : 50, rocks: big ? 8 : 4 });
-      if (big) P.put(P.solid, I.hut(), isle.x + 4, isle.z + 3, { rot: 0.4 });
+      if (big) P.put(P.rock, I.hut(), isle.x + 4, isle.z + 3, { rot: 0.4 });
     }
     out.push(P);
   }
@@ -136,7 +136,7 @@ export function createStoryWorld() {
   for (let i = 0; i < 500; i++) {
     const a = r() * TAU, d = range(r, 120, 200), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (groundH(x, z) > -6) continue;
-    if (r() < 0.5) outside.put(outside.solid, R.rock(r), x, z, { rot: r() * TAU, dy: -0.2, s: range(r, 1, 2) });
+    if (r() < 0.5) outside.put(outside.rock, R.rock(r), x, z, { rot: r() * TAU, dy: -0.2, s: range(r, 1, 2) });
     else outside.put(outside.sea, R.weed(r, true), x, z, { rot: r() * TAU });
   }
   const places = finishPlaces([...islands(r), ...reef.places, garden, ...meadow.places, ...outside.places, cave(r), wreck(r), kelpGrove(r)]);

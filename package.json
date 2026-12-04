@@ -1,12 +1,13 @@
 {
   "name": "dolphin-days",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "private": true,
   "description": "Dolphin Days: a low-poly 3D dolphin game prototype (three.js, no build step)",
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8000",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs && npm run test:solid",
+    "test:solid": "node --import ./tests/withScenery.mjs --test tests/story.test.mjs tests/challenges.test.mjs tests/sim.test.mjs",
     "smoke": "node tests/smoke.mjs"
   }
 }

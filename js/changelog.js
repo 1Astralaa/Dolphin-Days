@@ -3,6 +3,18 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.13.1',
+    date: '2026-12-04',
+    title: 'Solid rocks, friendlier currents',
+    changes: [
+      'Rocks and structures are solid now: you bump into them and slide along, instead of swimming through (coral, kelp and seaweed are still soft)',
+      'That goes for everything: boulders, Rio\'s Cave, the wrecks, the ruins, the lighthouse, huts, anchors, crates and Arch Rock (jump through the gap!)',
+      'Currents only carry you when you swim along with them. Swim across or against one and it leaves you alone; turn out of it to hop off',
+      'Currents are narrower, and Rio has moved out of the way of the Lagoon Loop',
+      'While you ride a current, the arrow follows the current until it\'s time to get off',
+    ],
+  },
+  {
     version: '0.13.0',
     date: '2026-12-04',
     title: 'Coral Atoll: a livelier story',

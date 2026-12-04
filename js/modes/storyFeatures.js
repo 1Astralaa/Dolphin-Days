@@ -6,7 +6,7 @@
 //  - Gnash, a grumpy (but not really bad) shark who chases you in chapter 4.
 // Pure logic, no rendering, so it can be tested in Node. Call setupAtoll() with the story map
 // active (StoryRun does).
-import { clamp, damp, dampAngle, lerp, wrapAngle } from '../core/utils.js';
+import { clamp, damp, dampAngle, lerp, wrapAngle, smoothstep } from '../core/utils.js';
 import { groundH, useMap } from '../world/heights.js';
 import { ATOLL } from '../world/storyMap.js';
 
@@ -14,7 +14,7 @@ const TAU = Math.PI * 2;
 
 // ---------------- currents ----------------
 export const CURRENT_SPEED = 13;      // how fast the water carries you (m/s), on top of your own speed
-const CORE = 3.5, EDGE = 6.5;         // full push inside CORE metres of the middle of the stream, none past EDGE
+const CORE = 2.5, EDGE = 4.5;         // full push inside CORE metres of the middle of the stream, none past EDGE
 
 function smoothPath(points, loop, step = 2) {
   const n = points.length, at = (i) => points[loop ? (i + n) % n : clamp(i, 0, n - 1)];
@@ -84,8 +84,10 @@ export function setupAtoll() {
 }
 
 // How the water moves at a point: { x, y, z } velocity (zero outside the currents), plus which current.
+// With `yaw` (the way the dolphin faces), a current only carries you if you swim along with it:
+// cross it or swim against it and it leaves you alone; turn out of it and it lets you go.
 const _flow = { x: 0, y: 0, z: 0, id: null, k: 0 };
-export function flowAt(p) {
+export function flowAt(p, yaw) {
   _flow.x = _flow.y = _flow.z = 0; _flow.id = null; _flow.k = 0;
   if (!CURRENTS) return _flow;
   let best = EDGE, bp = null, bc = null;
@@ -101,6 +103,11 @@ export function flowAt(p) {
   // fade in at the start and out at the end of one-way streams
   let k = clamp((EDGE - best) / (EDGE - CORE), 0, 1);
   if (!bc.loop) k *= clamp(bp.s / 6, 0, 1) * clamp((bc.length - bp.s) / 8, 0, 1);
+  if (yaw !== undefined) {
+    const h = Math.hypot(bp.dx, bp.dz) || 1;
+    const along = (Math.sin(yaw) * bp.dx + Math.cos(yaw) * bp.dz) / h;   // 1 = with it, -1 = against it
+    k *= smoothstep(0.35, 0.75, along);
+  }
   _flow.x = bp.dx * CURRENT_SPEED * k; _flow.y = bp.dy * CURRENT_SPEED * k; _flow.z = bp.dz * CURRENT_SPEED * k;
   _flow.id = bc.id; _flow.k = k;
   return _flow;

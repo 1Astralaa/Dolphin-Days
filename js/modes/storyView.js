@@ -324,7 +324,7 @@ StoryView.prototype.buildCurrents = function (tex) {
   for (const c of CURRENTS) {
     const n = Math.round(c.length / 0.9);
     for (let i = 0; i < n; i++) {
-      this.streams.push({ c, s: Math.random() * c.length, a: Math.random() * Math.PI * 2, r: Math.sqrt(Math.random()) * 2.4, v: CURRENT_SPEED * (0.75 + Math.random() * 0.5) });
+      this.streams.push({ c, s: Math.random() * c.length, a: Math.random() * Math.PI * 2, r: Math.sqrt(Math.random()) * 1.7, v: CURRENT_SPEED * (0.75 + Math.random() * 0.5) });
       pos.push(0, -500, 0); col.push(1, 1, 1);
     }
   }

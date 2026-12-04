@@ -56,6 +56,11 @@ test('currents run through open water and carry you along', () => {
   assert.equal(f.id, 'loop');
   assert.ok(Math.abs(Math.hypot(f.x, f.y, f.z) - CURRENT_SPEED) < 0.5);
   assert.equal(flowAt({ x: q.x * 1.18, y: q.y, z: q.z * 1.18 }).id, null);
+  // it only carries you when you swim along with it: crossing it or swimming against it, nothing
+  const along = Math.atan2(q.dx, q.dz);
+  assert.ok(Math.hypot(flowAt(q, along).x, flowAt(q, along).z) > CURRENT_SPEED * 0.8, 'swimming with it: carried');
+  assert.equal(Math.hypot(flowAt(q, along + Math.PI / 2).x, flowAt(q, along + Math.PI / 2).z), 0, 'crossing it: left alone');
+  assert.equal(Math.hypot(flowAt(q, along + Math.PI).x, flowAt(q, along + Math.PI).z), 0, 'against it: left alone');
 
   // riding the loop is much quicker than swimming
   const time = (withFlow) => {
@@ -68,7 +73,7 @@ test('currents run through open water and carry you along', () => {
       let k = 0, bd = Infinity;
       loop.pts.forEach((p, i) => { const d = Math.hypot(p.x - c.pos.x, p.z - c.pos.z); if (d < bd) { bd = d; k = i; } });
       const g = loop.pts[(k + 4) % loop.pts.length];
-      c.update(1 / 30, { x: 0, y: 0, boost: false, jump: false, aimYaw: Math.atan2(g.x - c.pos.x, g.z - c.pos.z), aimPitch: Math.atan2(g.y - c.pos.y, 8), flow: withFlow ? flowAt(c.pos) : null }, t);
+      c.update(1 / 30, { x: 0, y: 0, boost: false, jump: false, aimYaw: Math.atan2(g.x - c.pos.x, g.z - c.pos.z), aimPitch: Math.atan2(g.y - c.pos.y, 8), flow: withFlow ? flowAt(c.pos, c.yaw) : null }, t);
     }
     return t;
   };
@@ -184,7 +189,7 @@ function playChapter(index, save, log) {
     }
     stepTime += dt;
     if (stepTime > 150) { stuck.push(`${run.def.id} step ${run.stepIndex} (${run.step.type}) at ${c.pos.x.toFixed(0)}, ${c.pos.z.toFixed(0)}`); break; }
-    const inp = { ...botInput(run, c, mem), flow: c.mode === 'swim' ? run.flow(c.pos) : null };
+    const inp = { ...botInput(run, c, mem), flow: c.mode === 'swim' ? run.flow(c.pos, c.yaw) : null };
     const ev = c.update(dt, inp, t);
     for (const e of run.update(dt, c, ev)) seen.add(e.type);
   }

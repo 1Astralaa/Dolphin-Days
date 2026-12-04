@@ -454,11 +454,12 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   const rode = await dd(page, async () => {
     const c = window.__dd.ctrl, cur = window.__dd.story.flow({ x: 0, y: -3.2, z: 70 });
     c.pos.x = 0; c.pos.y = -3.2; c.pos.z = 70; c.yaw = Math.atan2(cur.x, cur.z); c.pitch = 0; window.__dd.follow.first = true; window.__dd.input.resetMouse();
-    const x0 = c.pos.x;
-    await new Promise((r) => setTimeout(r, 1200));
-    return Math.abs(c.pos.x - x0);
+    const x0 = c.pos.x, t0 = c.t;
+    // one second of game time (a slow headless browser may run fewer frames)
+    for (let i = 0; i < 200 && c.t - t0 < 1; i++) await new Promise((r) => setTimeout(r, 50));
+    return Math.abs(c.pos.x - x0) / Math.max(c.t - t0, 0.01);
   });
-  check(rode > 8, `the current carries you along, even without swimming (${rode.toFixed(0)} m in 1.2 s)`);
+  check(rode > 8, `the current carries you along, even without swimming (${rode.toFixed(0)} m/s)`);
   await shot('22c-story-current');
   check(await dd(page, () => window.__dd.story.sparkles.count) > 0 && await page.isVisible('#hudSparkles'), 'sparkles are collected on the way');
   await dd(page, () => window.__dd.story.next());

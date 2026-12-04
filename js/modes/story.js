@@ -49,7 +49,7 @@ const AT = {
   start: { ...P(-4, -4, 84), yaw: Math.PI },
   shelly: P(8, -3, 56),
   loopIn: P(-58, -3.2, 40),              // where to join the Lagoon Loop current
-  rio: P(76, -4, -10),
+  rio: P(86, -4, -12),
   caveExit: P(6, -4, 14),
   zip: P(A.garden.x, -3.5, A.garden.z),
   gardenEdge: P(32, -4, -2),
@@ -261,7 +261,7 @@ export class StoryRun {
     const s = this.step;
     if (!s || this.dialog || this.prompt) return null;
     if (s.type === 'go') return s.to;
-    if (s.type === 'ride') return this.rode ? s.to : s.enter;
+    if (s.type === 'ride') return this.rode ? this.rideTarget(s) : s.enter;
     if (s.type === 'rings') return s.rings[this.ring] || null;
     if (s.type === 'hoops') return s.hoops[this.ring] || null;
     if (s.type === 'tag') return this.npcs[s.who]?.pos || null;
@@ -282,12 +282,27 @@ export class StoryRun {
   }
   get gnash() { return this.npcs.gnash; }
 
+  // while riding a current, the arrow points a little way along it, until the place to get off
+  rideTarget(s) {
+    const c = CURRENTS.find((k) => k.id === s.current), p = this.lastPos;
+    if (!c || !p) return s.to;
+    const near = (q) => { let best = null, bd = Infinity; for (const pt of c.pts) { const d = Math.hypot(pt.x - q.x, pt.z - q.z); if (d < bd) { bd = d; best = pt; } } return [best, bd]; };
+    const [here, d] = near(p);
+    if (d > 10) return s.to;                         // left the current: straight there
+    const exitS = (s.exitS ??= near(s.to)[0].s);
+    const ahead = c.loop ? (exitS - here.s + c.length) % c.length : exitS - here.s;
+    if (ahead < 12) return s.to;                     // nearly there: hop off
+    const want = here.s + Math.min(ahead, 22);
+    const sw = c.loop ? want % c.length : want;
+    return c.pts.find((pt) => pt.s >= sw) || c.pts[c.pts.length - 1];
+  }
+
   emit(e) { this.events.push(e); }
   // hand over (and forget) everything that happened since last time
   take() { const e = this.events; this.events = []; return e; }
 
-  // how the water moves where the player is (currents)
-  flow(p) { return flowAt(p); }
+  // how the water moves where the player is (currents; only if you swim along with them)
+  flow(p, yaw) { return flowAt(p, yaw); }
 
   // go to the next step
   next() {

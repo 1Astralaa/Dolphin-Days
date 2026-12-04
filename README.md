@@ -110,7 +110,7 @@ A young dolphin wakes up in a lagoon with no name. In four short chapters (about
 
 Travelling is part of the fun:
 
-- **Currents**: glowing bubble streams that carry you along at speed (round the lagoon, out of the East Pass, in from the Blue). They show on the map.
+- **Currents**: glowing bubble streams that carry you along at speed (round the lagoon, out of the East Pass, in from the Blue), but only when you swim along with them: cross one or swim against it and nothing happens. They show on the map, and while you ride one the arrow follows it until it's time to get off.
 - **Sparkle trails**: glowing plankton along the routes and in the currents; each one in a row chimes a note higher, and they come back after a while.
 - **Gnash**: swims faster than you cruise but slower than you boost, gives up after a while, and can't find you in the Kelp Grove.
 
@@ -187,6 +187,7 @@ js/
     storyMap.js      Coral Atoll's shape (Story mode's own map; runs in Node)
     storyWorld.js    Coral Atoll's scenery: islands, coral, Rio's Cave, the Old Wreck, kelp, fish
     world.js         puts the environment together (and switches between the two maps)
+    collision.js     solid rocks and structures: a grid of their triangles, and pushing the dolphin out of them
   audio/sound.js     music (streamed, crossfaded, muffled underwater), ocean ambience, when sounds play
   audio/synth.js     sound effects made in code with Web Audio: splashes, swooshes, bubbles, whistles, clicks, menu notes
   fx/splash.js       spray, foam rings and bubbles (fixed-size pools)
@@ -208,6 +209,8 @@ tests/
   sim.test.mjs       headless gameplay + model tests (Node)
   achievements.test.mjs  achievement sets and unlocking (Node)
   story.test.mjs     story places, currents, sparkles, Gnash, and an autopilot that plays the whole story (Node)
+  collision.test.mjs rocks and structures are solid: the dolphin slides along them (Node)
+  withScenery.mjs    builds both maps' scenery so `npm run test:solid` reruns the autopilots with rocks solid
   challenges.test.mjs challenge courses, medals and rivals, checked with an autopilot (Node)
   smoke.mjs          browser test: plays with each control scheme (simulated controller too), checks for errors
 ```
@@ -232,7 +235,8 @@ The approach follows the reference project [FPV-Drone](https://github.com/zZero1
 ## Tests
 
 ```bash
-npm test          # gameplay + model tests in Node (no browser needed)
+npm test          # gameplay + model tests in Node (no browser needed), then again with the rocks solid
+npm run test:solid  # just the autopilots, with both maps' scenery built so rocks and structures are solid
 npm run smoke     # browser smoke test with Playwright; screenshots go to tests/screens/
 ```
 

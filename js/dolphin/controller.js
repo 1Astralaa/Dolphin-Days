@@ -10,6 +10,9 @@
 import { DOLPHIN as C, WORLD } from '../config.js';
 import { clamp, damp, dampAngle, lerp, wrapAngle, range, TAU } from '../core/utils.js';
 import { groundH, waveH, mapLimit } from '../world/heights.js';
+import { collideSphere } from '../world/collision.js';
+
+const BODY_R = 0.7, NOSE_R = 0.35, NOSE = 0.95;   // the dolphin's body and nose, for bumping into rocks
 
 export class DolphinController {
   constructor() { this.reset(); }
@@ -129,6 +132,15 @@ export class DolphinController {
       const k = Math.hypot(fl.x, fl.z) / 13;
       if (!aiming) this.yaw = dampAngle(this.yaw, Math.atan2(fl.x, fl.z), 0.8 * k, dt);
     }
+    // rocks and structures: slide along them instead of swimming through
+    const q = { x: nx, y: ny, z: nz };
+    const hit = this.hitSolids(q, dt);
+    if (hit) {
+      nx = q.x; ny = q.y; nz = q.z;
+      const into = -(f.x * hit.x + f.y * hit.y + f.z * hit.z);   // 1 = head on
+      if (into > 0.2) this.speed = damp(this.speed, this.speed * (1 - into * 0.7), 8, dt);
+      if (into > 0.5 && this.speed > 6 && this.t - (this.lastBump || -9) > 0.6) { this.lastBump = this.t; this.events.push({ type: 'bump' }); }
+    }
     this.forced = false;
 
     // shallow water / land: the dolphin can't swim there; slide along and turn away
@@ -188,6 +200,30 @@ export class DolphinController {
     this.animate(dt, input, prevPitch);
   }
 
+  // Move from the current position to q (in small steps, so nothing is skipped at speed), pushed
+  // out of anything solid on the way. Changes q; returns the push direction, or null.
+  hitSolids(q, dt) {
+    const p0 = this.pos;
+    const dx = q.x - p0.x, dy = q.y - p0.y, dz = q.z - p0.z;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy, dz) / 0.3));
+    const p = { x: p0.x, y: p0.y, z: p0.z };
+    const f = this.forward();
+    let n = null;
+    for (let i = 0; i < steps; i++) {
+      p.x += dx / steps; p.y += dy / steps; p.z += dz / steps;
+      let h = collideSphere(p, BODY_R);
+      if (h) n = { x: h.x, y: h.y, z: h.z };
+      const nose = { x: p.x + f.x * NOSE, y: p.y + f.y * NOSE, z: p.z + f.z * NOSE };
+      h = collideSphere(nose, NOSE_R);
+      if (h) {
+        p.x = nose.x - f.x * NOSE; p.y = nose.y - f.y * NOSE; p.z = nose.z - f.z * NOSE;
+        n ||= { x: h.x, y: h.y, z: h.z };
+      }
+    }
+    if (n) { q.x = p.x; q.y = p.y; q.z = p.z; }
+    return n;
+  }
+
   launch(f) {
     this.mode = 'air';
     this.launchPoint = { x: this.pos.x, z: this.pos.z }; // somewhere swimmable, for a respawn
@@ -211,7 +247,15 @@ export class DolphinController {
     const cs = Math.cos(turn), sn = Math.sin(turn);
     const vx = v.x * cs + v.z * sn, vz = -v.x * sn + v.z * cs;
     v.x = vx; v.z = vz;
-    this.pos.x += v.x * dt; this.pos.y += v.y * dt; this.pos.z += v.z * dt;
+    const q = { x: this.pos.x + v.x * dt, y: this.pos.y + v.y * dt, z: this.pos.z + v.z * dt };
+    const hit = this.hitSolids(q, dt);
+    this.pos.x = q.x; this.pos.y = q.y; this.pos.z = q.z;
+    if (hit) {
+      // bounce off rocks: lose the speed going into them
+      const vn = v.x * hit.x + v.y * hit.y + v.z * hit.z;
+      if (vn < 0) { v.x -= hit.x * vn * 1.3; v.y -= hit.y * vn * 1.3; v.z -= hit.z * vn * 1.3; }
+      if (vn < -4 && this.t - (this.lastBump || -9) > 0.4) { this.lastBump = this.t; this.events.push({ type: 'bump' }); }
+    }
 
     const horiz = Math.hypot(v.x, v.z);
     this.yaw = Math.atan2(v.x, v.z);
