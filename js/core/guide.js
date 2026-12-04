@@ -4,6 +4,7 @@
 import * as THREE from '../../lib/three.module.min.js';
 import { clamp, smoothstep } from './utils.js';
 import { groundH } from '../world/heights.js';
+import { collideSphere } from '../world/collision.js';
 
 const OUT = 1.3, HOLD = 1.9, BACK = 0.9;   // seconds
 const ease = (u) => smoothstep(0, 1, u);
@@ -24,13 +25,35 @@ export class Guide {
     this.target = { x: target.x, y: target.y, z: target.z };
     let dx = target.x - from.x, dz = target.z - from.z;
     const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
-    // a little short of the goal, off to one side, looking at it
-    const back = Math.min(16, d * 0.5), side = 6;
-    let x = target.x - dx * back + dz * side, z = target.z - dz * back - dx * side;
-    let y;
-    if (target.y < -0.5) y = clamp(target.y + 4, groundH(x, z) + 2, -1.5);   // underwater: stay under
-    else y = target.y + 6;
-    this.shotPos.set(x, y, z);
+    // a little short of the goal, off to one side, looking at it; if rocks or an island are in the
+    // way, try other spots round the goal until one has a clear view
+    const back = Math.min(16, d * 0.5);
+    const spot = (ang, dist) => {
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const bx = dx * ca - dz * sa, bz = dz * ca + dx * sa;     // the way back from the goal, turned by ang
+      const x = target.x - bx * dist, z = target.z - bz * dist;
+      const y = target.y < -0.5 ? clamp(target.y + 4, groundH(x, z) + 2, -1.5) : target.y + 6;   // underwater: stay under
+      return { x, y, z };
+    };
+    const clear = (p) => {
+      if (p.y < groundH(p.x, p.z) + 1.2) return false;
+      for (let k = 1; k < 12; k++) {
+        const u = k / 12, x = p.x + (target.x - p.x) * u, y = p.y + (target.y - p.y) * u, z = p.z + (target.z - p.z) * u;
+        if (y < groundH(x, z) + 0.6) return false;
+        if (u < 0.85 && collideSphere({ x, y, z }, 1.5)) return false;   // rocks, wrecks, ruins
+      }
+      if (collideSphere({ ...p }, 1.5)) return false;
+      return true;
+    };
+    let shot = null;
+    outer: for (const dist of [Math.hypot(back, 6), back * 0.6 + 4, 22]) {
+      for (const ang of [0.36, -0.36, 0.9, -0.9, 1.5, -1.5, 2.2, -2.2, Math.PI]) {
+        const p = spot(ang, dist);
+        if (clear(p)) { shot = p; break outer; }
+      }
+    }
+    shot ||= { x: target.x, y: Math.max(target.y + 8, groundH(target.x, target.z) + 10), z: target.z + 0.01 };   // straight above
+    this.shotPos.set(shot.x, shot.y, shot.z);
     this._m.lookAt(this.shotPos, new THREE.Vector3(target.x, target.y, target.z), this._up);
     this.shotQ.setFromRotationMatrix(this._m);
     this.fromPos.copy(camera.position); this.fromQ.copy(camera.quaternion);

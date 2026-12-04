@@ -6,9 +6,10 @@ import { groundH, PLACES, MAP_RADIUS as MAP_RADIUS_MAIN, mapInfo } from '../worl
 const RES = 220;
 const bases = {};
 function baseImage(MAP_RADIUS) {
-  const id = mapInfo().id;
-  if (bases[id]) return bases[id];
-  const base = bases[id] = document.createElement('canvas');
+  const m = mapInfo(), id = m.id;
+  if (bases[id]?.map === m) return bases[id].base;
+  const base = document.createElement('canvas');
+  bases[id] = { map: m, base };
   base.width = base.height = RES;
   const ctx = base.getContext('2d');
   const img = ctx.createImageData(RES, RES);
@@ -66,10 +67,26 @@ export function drawMap(canvas, { explore, pos, yaw, shellTotal, story }) {
     }
     for (const p of story.places) {
       const x = toX(p.x), y = toY(p.z);
-      ctx.fillStyle = '#ffd36e'; ctx.strokeStyle = 'rgba(5,40,60,0.85)'; ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(5,40,60,0.85)'; ctx.lineWidth = 3;
+      if (p.unknown) {
+        // not found yet (Open World)
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.font = `900 ${Math.max(14, S * 0.05)}px system-ui, sans-serif`;
+        ctx.strokeText('?', x, y + 5); ctx.fillText('?', x, y + 5);
+        ctx.font = `800 ${Math.max(10, S * 0.032)}px system-ui, sans-serif`;
+        continue;
+      }
+      ctx.fillStyle = '#ffd36e';
       ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
       ctx.strokeText(p.name, x, y - 8); ctx.fillText(p.name, x, y - 8);
     }
+    // friends who need help: a gold "!"
+    ctx.fillStyle = '#ffd36e';
+    for (const f of story.friends || []) {
+      ctx.font = `900 ${Math.max(13, S * 0.045)}px system-ui, sans-serif`;
+      ctx.strokeText('!', toX(f.x), toY(f.z) + 5); ctx.fillText('!', toX(f.x), toY(f.z) + 5);
+    }
+    ctx.font = `800 ${Math.max(10, S * 0.032)}px system-ui, sans-serif`;
     // where to go next: a pulsing gold ring
     if (story.target) {
       const x = toX(story.target.x), y = toY(story.target.z);

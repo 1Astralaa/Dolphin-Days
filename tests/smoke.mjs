@@ -486,6 +486,50 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await ctx.close();
 }
 
+// ============ 6. open world ============
+{
+  const { ctx, page } = await openPage({ viewport: { width: 1280, height: 720 } });
+  const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
+  await page.click('#playBtn');
+  await page.click('#openBtn');
+  await page.waitForFunction(() => window.__dd.story?.open && window.__dd.state === 'playing', null, { timeout: 60000 }).catch(() => {});
+  check(await dd(page, () => window.__dd.world.map === 'open' && window.__dd.story?.open), 'Open World makes a new ocean and starts in it');
+  const first = await dd(page, () => window.__dd.story.world.places.map((p) => p.name).join());
+  check(await dd(page, () => !!window.__dd.story.dialog) && await page.isVisible('#talk'), 'a welcome message');
+  await page.waitForTimeout(800);
+  await shot('24-open-start');
+  await dd(page, () => { while (window.__dd.story.dialog) window.__dd.story.advance(); });
+  check(/Explore! 1 \/ \d+ places/.test(await page.textContent('#storyObj')), 'the objective counts places, shells and friends');
+  // swim up to a friend: they ask for help, and the camera shows the way
+  await dd(page, () => { const s = window.__dd.story, n = Object.values(s.npcs).find((m) => m.friend.quest.kind !== 'race') || Object.values(s.npcs)[0], c = window.__dd.ctrl; c.pos.x = n.pos.x + 4; c.pos.y = n.pos.y; c.pos.z = n.pos.z; c.yaw = -Math.PI / 2; window.__dd.follow.first = true; });
+  await page.waitForFunction(() => !!window.__dd.story.dialog, null, { timeout: 10000 }).catch(() => {});
+  check(await dd(page, () => !!window.__dd.story.dialog && typeof window.__dd.story.dialog.who === 'object'), 'a friend with a "!" asks for help');
+  await shot('25-open-friend');
+  await dd(page, () => { while (window.__dd.story.dialog) window.__dd.story.advance(); });
+  check(await dd(page, () => !!window.__dd.story.quest && !!window.__dd.story.target), 'their quest starts, with somewhere to go');
+  await page.waitForTimeout(1500);
+  check(await dd(page, () => window.__dd.guide.active), 'the camera flies over to show the way');
+  await shot('26-open-guide');
+  await dd(page, () => window.__dd.guide.stop());
+  // a golden shell
+  await dd(page, () => { const sh = window.__dd.story.world.shells[0], c = window.__dd.ctrl; c.pos.x = sh.x; c.pos.y = sh.y; c.pos.z = sh.z; });
+  await page.waitForFunction(() => window.__dd.story.got.size > 0, null, { timeout: 10000 }).catch(() => {});
+  check(await dd(page, () => window.__dd.story.got.size === 1), 'golden shells can be collected');
+  // the map shows this ocean
+  await dd(page, () => { window.__dd.pause(); window.__dd.menu.openMap(); });
+  await page.waitForTimeout(600);
+  check(/friends helped/.test(await page.textContent('#menu')), 'the map shows this ocean');
+  await shot('27-open-map');
+  // Restart: another brand new ocean
+  await dd(page, () => window.__dd.menu.cb.onRestart());
+  await page.waitForTimeout(500);
+  check(await dd(page, (f) => window.__dd.story?.open && window.__dd.story.world.places.map((p) => p.name).join() !== f, first), 'Restart makes a brand new ocean');
+  await dd(page, () => { window.__dd.pause(); });
+  await dd(page, () => window.__dd.menu.cb.onMainMenu());
+  check(await dd(page, () => window.__dd.state === 'title' && !window.__dd.story && window.__dd.world.map === 'main'), 'Main menu leaves the open world');
+  await ctx.close();
+}
+
 await browser.close();
 const real = errors.filter((e) => !/GPU stall|Automatic fallback|swiftshader|WebGL-|ReadPixels/i.test(e));
 if (real.length) { console.error('\nProblems:\n' + real.join('\n')); process.exit(1); }

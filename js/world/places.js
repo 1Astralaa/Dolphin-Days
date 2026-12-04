@@ -90,11 +90,11 @@ export function seagrass(P, r, cx, cz, rad, n) {
 }
 
 // ---------- Turtle Cove ----------
-function turtleCove(r) {
-  const isle = ISLES[0], P = new Place('cove', isle.x, isle.z, { always: true });
+export function turtleCove(r, isle = ISLES[0], id = 'cove') {
+  const P = new Place(id, isle.x, isle.z, { always: true });
   dressIsland(P, isle, r, { palms: 14, bushes: 16, flowers: 26, grass: 170, rocks: 12 });
-  P.put(P.rock, I.hut(), isle.x - 6, isle.z - 10, { rot: 2.4 });
-  const W = P.water = new Place('cove-reef', isle.x, isle.z);
+  if (groundH(isle.x - 6, isle.z - 10) > 1.6) P.put(P.rock, I.hut(), isle.x - 6, isle.z - 10, { rot: 2.4 });
+  const W = P.water = new Place(`${id}-reef`, isle.x, isle.z);
   reefAround(W, r, isle.x, isle.z, isle.r * 1.1, isle.r * 2.9, 1000);
   const L = isle.lagoon;
   seagrass(W, r, L.x, L.z, L.r * 0.8, 220);
@@ -116,8 +116,8 @@ function turtleCove(r) {
 }
 
 // ---------- Lighthouse Rock ----------
-function lighthouse(r) {
-  const isle = ISLES[1], P = new Place('lighthouse', isle.x, isle.z, { always: true });
+export function lighthouse(r, isle = ISLES[1], id = 'lighthouse') {
+  const P = new Place(id, isle.x, isle.z, { always: true });
   // highest point of the rock
   let top = [isle.x, isle.z, -99];
   for (let x = isle.x - 10; x <= isle.x + 10; x++) for (let z = isle.z - 10; z <= isle.z + 10; z++) {
@@ -152,21 +152,20 @@ function lighthouse(r) {
     const a = r() * TAU, d = Math.sqrt(r()) * isle.r, x = isle.x + Math.cos(a) * d, z = isle.z + Math.sin(a) * d;
     if (groundH(x, z) > 2 && Math.hypot(x - lx, z - lz) > 2.5) P.put(P.veg, r() < 0.8 ? I.grass(r) : I.bush(r), x, z, { rot: r() * TAU, s: range(r, 0.6, 1), dy: -0.1, sway: 9 });
   }
-  reefAround(P.water = new Place('lighthouse-reef', isle.x, isle.z), r, isle.x, isle.z, isle.r * 1.1, isle.r * 2.8, 700);
+  reefAround(P.water = new Place(`${id}-reef`, isle.x, isle.z), r, isle.x, isle.z, isle.r * 1.1, isle.r * 2.8, 700);
   return P;
 }
 
 // ---------- Arch Rock ----------
-function archRock(r) {
-  const P = new Place('arch', ARCH.x, ARCH.z, { always: true });
-  const a = ISLES[2], b = ISLES[3];
+export function archRock(r, a = ISLES[2], b = ISLES[3], arch = ARCH, id = 'arch') {
+  const P = new Place(id, arch.x, arch.z, { always: true });
   const ya = groundH(a.x, a.z), yb = groundH(b.x, b.z);
   const parts = [];
   const N = 14;
   for (let i = 0; i <= N; i++) {
     const u = i / N, x = lerp(a.x, b.x, u), z = lerp(a.z, b.z, u) + Math.sin(u * 7) * 0.5;
     const base = lerp(ya, yb, u) - 1.5;
-    const y = base + Math.sin(u * Math.PI) * (ARCH.top - base + 1.5);
+    const y = base + Math.sin(u * Math.PI) * (arch.top - base + 1.5);
     const s = lerp(3.2, 2.2, Math.sin(u * Math.PI));
     parts.push(part(jitterVerts(new THREE.DodecahedronGeometry(1, 0), 0.3, i * 7 + 1), pick(r, ROCKS), mat([x, y, z], [r(), r(), r()], [s * 1.1, s, s * 1.3]), 0.06, r));
   }
@@ -183,13 +182,13 @@ function archRock(r) {
       if (groundH(x, z) > 3) P.put(P.veg, I.grass(r), x, z, { rot: r() * TAU, dy: -0.1, sway: 9 });
     }
   }
-  reefAround(P.water = new Place('arch-reef', ARCH.x, ARCH.z), r, ARCH.x, ARCH.z, 8, 40, 600);
+  reefAround(P.water = new Place(`${id}-reef`, arch.x, arch.z), r, arch.x, arch.z, 8, 40, 600);
   return P;
 }
 
 // ---------- The Blue Hole ----------
-function blueHole(r) {
-  const pl = placeById('hole'), P = new Place('hole', pl.x, pl.z);
+export function blueHole(r, pl = placeById('hole'), id = 'hole') {
+  const P = new Place(id, pl.x, pl.z);
   reefAround(P, r, pl.x, pl.z, 24, 48, 1300, { maxDepth: 20 });
   // down in the dark: glowing anemones and a giant clam
   for (let i = 0; i < 26; i++) {
@@ -229,8 +228,8 @@ export function hullGeometry(L, W, D) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   return g;
 }
-function shipwreck(r) {
-  const pl = placeById('wreck'), P = new Place('wreck', pl.x, pl.z);
+export function shipwreck(r, pl = placeById('wreck'), id = 'wreck') {
+  const P = new Place(id, pl.x, pl.z);
   const ship = [];
   const wood = (x, y, z, f) => (f % 9 === 0 ? '#4f7a4a' : WOOD[f % WOOD.length]);   // with patches of algae
   ship.push(part(hullGeometry(20, 3.4, 3.4), wood, null, 0.1, r));
@@ -275,8 +274,8 @@ function column(r, h, broken) {
   if (!broken) parts.push(part(new THREE.BoxGeometry(1.5, 0.45, 1.5), pick(r, STONE), mat([0, 0.4 + h + 0.22, 0])));
   return parts;
 }
-function sunkenRuins(r) {
-  const pl = placeById('ruins'), P = new Place('ruins', pl.x, pl.z);
+export function sunkenRuins(r, pl = placeById('ruins'), id = 'ruins') {
+  const P = new Place(id, pl.x, pl.z);
   const y = groundH(pl.x, pl.z);
   // a tiled floor with missing stones
   for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) {
@@ -314,8 +313,8 @@ function sunkenRuins(r) {
 }
 
 // ---------- Kelp Forest ----------
-function kelpForest(r) {
-  const pl = placeById('kelp'), P = new Place('kelp', pl.x, pl.z);
+export function kelpForest(r, pl = placeById('kelp'), id = 'kelp') {
+  const P = new Place(id, pl.x, pl.z);
   for (let i = 0; i < 190; i++) {
     const a = r() * TAU, d = Math.pow(r(), 0.7) * 58, x = pl.x + Math.cos(a) * d, z = pl.z + Math.sin(a) * d;
     const h = groundH(x, z);
@@ -331,12 +330,12 @@ function kelpForest(r) {
 }
 
 // ---------- the open sea floor between places ----------
-function openSea(r) {
+export function openSea(r, { n = 2200, from = 230, to = 560, avoid = null } = {}) {
   const cells = new Map();
-  for (let i = 0; i < 2200; i++) {
-    const a = r() * TAU, d = range(r, 230, 560), x = Math.cos(a) * d, z = Math.sin(a) * d;
+  for (let i = 0; i < n; i++) {
+    const a = r() * TAU, d = range(r, from, to), x = Math.cos(a) * d, z = Math.sin(a) * d;
     const h = groundH(x, z);
-    if (h > -6) continue;
+    if (h > -6 || avoid?.(x, z)) continue;
     const key = `${Math.round(x / 200)},${Math.round(z / 200)}`;
     if (!cells.has(key)) cells.set(key, new Place(`sea-${key}`, Math.round(x / 200) * 200, Math.round(z / 200) * 200, { far: 300 }));
     const P = cells.get(key), roll = r();

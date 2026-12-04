@@ -95,10 +95,11 @@ export class StoryView {
     this.run = run;
     this.group.visible = true;
     this.els.panel.classList.remove('hidden');
-    this.els.chap.textContent = `Chapter ${run.index + 1} · ${run.def.title}`;
+    this.els.chap.textContent = run.label || `Chapter ${run.index + 1} · ${run.def.title}`;
     this.lastObj = null;
     this.lastSparkles = -1;
-    if (!this.streams) this.buildCurrents(this.haloTex);
+    // (re)build the bubbles and sparkles for this map's currents (Coral Atoll's or an Open World's)
+    if (this.flowOf !== CURRENTS) this.buildCurrents(this.haloTex);
     this.syncCast();
   }
   // a new chapter follows straight on: keep the characters where they are
@@ -128,13 +129,13 @@ export class StoryView {
     const want = [...Object.values(run.npcs), ...run.babies];
     for (const n of want) {
       if (this.chars.has(n)) continue;
-      const id = castId(n.id), look = LOOK[id];
+      const id = castId(n.id), look = n.look || LOOK[id];
       const ch = createCharacter(look.kind, look);
       this.group.add(ch.mesh);
       let tag = null;
       if (id !== 'baby') {
         tag = document.createElement('div');
-        tag.className = 'rivalTag'; tag.textContent = CAST[id].name; tag.style.setProperty('--c', CAST[id].colour);
+        tag.className = 'rivalTag'; tag.textContent = n.name || CAST[id].name; tag.style.setProperty('--c', n.colour || CAST[id].colour);
         this.els.tags.append(tag);
       }
       this.chars.set(n, { ch, tag });
@@ -143,7 +144,8 @@ export class StoryView {
 
   // ---------- conversation ----------
   say(who, text, name) {
-    const E = this.els, c = CAST[who] || CAST.story;
+    // who: a cast id, or { name, icon, colour } (Open World's animals)
+    const E = this.els, c = typeof who === 'object' ? who : CAST[who] || CAST.story;
     E.talk.classList.remove('hidden');
     E.talk.style.setProperty('--c', c.colour);
     E.face.textContent = c.icon;
@@ -226,10 +228,15 @@ export class StoryView {
     for (const [n, { ch, tag }] of this.chars) {
       ch.update(dt, { x: n.pos.x, y: n.pos.y, z: n.pos.z, yaw: n.yaw, pitch: n.pitch, roll: n.roll }, n.speed);
       if (!tag) continue;
+      if (n.friend) {
+        // Open World: a "!" over animals who need your help
+        const t = n.friend.quest && !n.friend.quest.done ? `${n.name} !` : n.name;
+        if (tag.textContent !== t) { tag.textContent = t; tag.classList.toggle('ask', t !== n.name); }
+      }
       const v = this._v.set(n.pos.x, n.pos.y + 1.4, n.pos.z);
       const dist = v.distanceTo(camera.position);
       v.project(camera);
-      const on = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && dist < 60;
+      const on = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && dist < (tag.classList.contains('ask') ? 150 : 60);
       tag.style.display = on ? '' : 'none';
       if (on) tag.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(0)}px, ${((1 - v.y) / 2 * h).toFixed(0)}px) translate(-50%, -100%)`;
     }
@@ -319,6 +326,8 @@ export class StoryView {
 // ---------- currents and sparkles ----------
 StoryView.prototype.buildCurrents = function (tex) {
   // bubbles streaming along each current
+  for (const o of [this.streamPts, this.sparkPts]) if (o) { this.group.remove(o); o.geometry.dispose(); o.material.dispose(); }
+  this.flowOf = CURRENTS;
   this.streams = [];
   const pos = [], col = [];
   for (const c of CURRENTS) {

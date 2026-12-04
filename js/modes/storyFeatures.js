@@ -16,7 +16,7 @@ const TAU = Math.PI * 2;
 export const CURRENT_SPEED = 13;      // how fast the water carries you (m/s), on top of your own speed
 const CORE = 2.5, EDGE = 4.5;         // full push inside CORE metres of the middle of the stream, none past EDGE
 
-function smoothPath(points, loop, step = 2) {
+export function smoothPath(points, loop, step = 2) {
   const n = points.length, at = (i) => points[loop ? (i + n) % n : clamp(i, 0, n - 1)];
   const raw = [];
   const segs = loop ? n : n - 1;
@@ -49,12 +49,15 @@ const ring = (r, y, n, start = 0, dir = 1) => Array.from({ length: n }, (_, i) =
   return { x: Math.cos(a) * r, y, z: Math.sin(a) * r };
 });
 
+// the active map's currents and sparkles (Coral Atoll's, or an Open World's)
 export let CURRENTS = null;
 export let SPARKLES = null;
+let atoll = null;
+export function setFlow(currents, sparkles) { CURRENTS = currents; SPARKLES = sparkles; }
 
 export function setupAtoll() {
   useMap('story');
-  if (CURRENTS) return;
+  if (atoll) { setFlow(atoll.currents, atoll.sparkles); return; }
   CURRENTS = [
     // round the lagoon, anticlockwise seen from above (east -> north -> west -> south)
     { id: 'loop', name: 'Lagoon Loop', ...smoothPath(ring(70, -3.2, 14, 0, -1), true) },
@@ -81,6 +84,7 @@ export function setupAtoll() {
   trail([{ x: H.kelp.x + 22, y: -6, z: H.kelp.z + 10 }, { x: H.kelp.x + 8, y: -8, z: H.kelp.z + 2 }]);
   trail([{ x: -10, y: -3, z: -40 }, { x: -4, y: -3, z: -60 }, { x: 0, y: -3, z: -74 }]);
   SPARKLES.forEach((p, i) => { p.id = i; });
+  atoll = { currents: CURRENTS, sparkles: SPARKLES };
 }
 
 // How the water moves at a point: { x, y, z } velocity (zero outside the currents), plus which current.

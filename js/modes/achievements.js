@@ -27,6 +27,8 @@ export const ACHIEVEMENTS = [
   { id: 'shell40', set: 'roam', icon: '👑', name: 'Treasure Hunter', desc: 'Find all 40 golden shells', goal: 40, v: (s, c) => c.explore.shellCount },
   { id: 'deep', set: 'roam', icon: '🌀', name: 'Into the Deep', desc: 'Dive 40 m down', goal: 40, v: (s) => Math.floor(s.maxDepth || 0) },
   { id: 'arch', set: 'roam', icon: '🌉', name: 'Through the Arch', desc: 'Leap through Arch Rock', goal: 1, v: (s) => s.arch || 0 },
+  { id: 'helper1', set: 'roam', icon: '💛', name: 'Good Friend', desc: 'Help an animal in Open World', goal: 1, v: (s) => s.openQuests || 0 },
+  { id: 'helper10', set: 'roam', icon: '🤗', name: 'Everyone\'s Hero', desc: 'Help 10 animals in Open World', goal: 10, v: (s) => s.openQuests || 0 },
   { id: 'marathon', set: 'roam', icon: '🏊', name: 'Marathon', desc: 'Swim 10 km in total', goal: 10000, unit: 'm', v: (s) => Math.floor(s.distance || 0) },
 
   // ---- Tricks ----

@@ -3,6 +3,21 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.14.0',
+    date: '2026-12-04',
+    title: 'Open World: a brand new ocean every time',
+    changes: [
+      'New mode: Open World. Every time you play, a brand new ocean is made just for you, about as big as Free Swim\'s',
+      'Each one has its own islands, a lighthouse, an arch, a blue hole, a shipwreck, sunken ruins, a kelp forest, coral gardens and lagoons, all in different places with new names',
+      'Discover every place, collect 30 golden shells, ride the currents and follow the sparkle trails',
+      'Look out for animals with a ! over their heads: they need your help. Find something they lost, race them, or take a present to a friend',
+      'The map shows your ocean, with a ? for places still to find and a ! for friends who need help',
+      'Restart makes another brand new ocean',
+      'Two new achievements for helping animals in Open World',
+      'The "This way!" camera now works in Open World too, and finds a clear view instead of ending up inside a rock',
+    ],
+  },
+  {
     version: '0.13.2',
     date: '2026-12-04',
     title: 'This way! and no more invisible walls',

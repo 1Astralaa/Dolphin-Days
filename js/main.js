@@ -23,6 +23,8 @@ import { CURRENTS } from './modes/storyFeatures.js';
 import { ATOLL } from './world/storyMap.js';
 import { StoryView } from './modes/storyView.js';
 import { Guide } from './core/guide.js';
+import { generateOpenWorld, newSeed } from './world/openMap.js';
+import { OpenRun } from './modes/openRun.js';
 
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -89,7 +91,8 @@ const storyView = new StoryView(scene, {
   talk: $('talk'), face: document.querySelector('#talk .face'), who: document.querySelector('#talk .who'), text: document.querySelector('#talk .text'), more: document.querySelector('#talk .more'),
   prompt: $('namePrompt'), nameInput: $('nameInput'), ideas: $('nameIdeas'), nameOk: $('nameOk'), card: $('chapterCard'), sparkles: $('hudSparkles'),
 });
-let story = null, storyEndTimer = 0, talkShownAt = 0;
+let story = null, storyEndTimer = 0, talkShownAt = 0;   // (an Open World run is a story too: story.open)
+let openShells = null;   // the golden shells of the current Open World
 // tap / Space / A / Enter: show the whole line, or go on to the next one
 function storyAdvance() {
   if (!story || !story.dialog || state !== 'playing') return;
@@ -193,7 +196,28 @@ function startChallenge(id) {
   begin();
 }
 function endChallenge() { run = null; chalView.clear(); endStory(); }
-function endStory() { story = null; storyView.clear(); storyEndTimer = 0; guide.finish(); world.setMap('main'); }
+function endStory() {
+  story = null; storyView.clear(); storyEndTimer = 0; guide.finish(); world.setMap('main');
+  world.dropOpen(); openShells?.dispose(); openShells = null;
+}
+// Open World: a brand new ocean every time
+function startOpen(seed = newSeed()) {
+  if (state === 'paused' || state === 'results') leaveToTitle();
+  endChallenge();
+  const W = generateOpenWorld(seed);
+  world.setMap('open', W);
+  story = new OpenRun(W, storySave);
+  openShells?.dispose();
+  openShells = new ShellsView(scene, W.shells);
+  ctrl.reset();
+  const st = W.spawn;
+  ctrl.pos.x = st.x; ctrl.pos.y = st.y; ctrl.pos.z = st.z; ctrl.yaw = st.yaw;
+  follow.first = true; input.resetMouse();
+  storyView.start(story);
+  storyView.endCard('A brand new ocean!');
+  begin();
+  handleStoryEvents(story.take());
+}
 function startStory(i) {
   if (!CHAPTERS[i]) return;
   if (state === 'paused' || state === 'results') leaveToTitle();
@@ -240,6 +264,17 @@ function handleStoryEvents(events) {
     if (e.type === 'npcSplash') fx.splash(e.x, e.z, 0.7, time);
     if (e.type === 'met') ach.max('storyFriends', ['shelly', 'rio', 'zip'].every((id) => storySave.met.includes(id)) ? 1 : 0);
     if (e.type === 'chapterDone') onChapterDone(e.index);
+    // Open World
+    if (e.type === 'discover') { hud.show(`Discovered: ${e.place.name}`, true); sound.ui('discover'); input.rumble(0.3); }
+    if (e.type === 'shell') {
+      hud.show(`Golden shell ${e.count} / ${e.total}`, e.count % 10 === 0);
+      sound.ui('shell'); fx.bubbleBurst(e.x, Math.min(e.y, -0.3), e.z, 18); input.rumble(0.25);
+    }
+    if (e.type === 'quest') { sound.ui('go'); if (e.race) { hud.show('GO!', true); input.rumble(0.3); } }
+    if (e.type === 'questItem') { sound.ui('shell'); fx.bubbleBurst(e.x, Math.min(e.y, -0.3), e.z, 18); hud.show(`Found the ${e.thing}!`); input.rumble(0.25); }
+    if (e.type === 'questDone') { sound.ui('finish'); hud.show(`Friends helped: ${e.count} / ${e.total}`, true); ach.add('openQuests'); }
+    if (e.type === 'raceLost') sound.ui('lose');
+    if (e.type === 'allDone') { sound.ui('achieve'); hud.show('You did everything in this ocean! Restart for a brand new one.', true); }
   }
 }
 function onChapterDone(index) {
@@ -283,6 +318,7 @@ function pause() {
 function resume() { if (state === 'paused') enterPlay(); }
 function restart() {
   if (run) { const id = run.def.id; state = 'title'; startChallenge(id); return; }
+  if (story && story.open) { state = 'title'; startOpen(); return; }
   if (story) { const i = story.index; state = 'title'; startStory(i); return; }
   ctrl.reset(); follow.first = true; input.resetMouse(); enterPlay();
 }
@@ -325,17 +361,27 @@ function showResults() {
   menu.showResults(run.def, r, best);
 }
 
+// the map screen in Open World: this ocean's places (a "?" until found), currents and the goal
+function openMapInfo() {
+  const W = story.world;
+  return {
+    radius: 600, currents: story.currents, target: story.target,
+    places: W.places.map((p) => ({ x: p.x, z: p.z, name: story.found.has(p.id) ? p.name : '?', unknown: !story.found.has(p.id) })),
+    friends: Object.values(story.npcs).filter((n) => !n.friend.quest.done).map((n) => n.pos),
+    info: `${story.found.size} / ${W.places.length} places  ·  ${story.got.size} / ${story.shellTotal} golden shells  ·  ${story.questsDone} / ${story.questTotal} friends helped`,
+  };
+}
 const menu = new Menu($('menu'), {
   input, settings, sound, progress, onPlay: start, achievements: ach, achContext: achCtx,
   mapInfo: () => ({
     explore, pos: ctrl.pos, yaw: ctrl.yaw, shellTotal: SHELLS.length,
-    story: story && {
+    story: story && story.open ? openMapInfo() : story && {
       radius: 230, currents: CURRENTS, target: story.target,
       places: Object.values(ATOLL).filter((p) => p.name !== 'Rio\'s Rock'),
       info: `Coral Atoll  ·  \u2728 ${story.sparkles.count} sparkles  ·  ride the dotted currents!`,
     },
   }), onResume: resume, onRestart: restart, onMainMenu: toMainMenu,
-  onFreeSwim: startFree, onChallenge: startChallenge, story: storySave, onStory: startStory,
+  onFreeSwim: startFree, onOpen: () => startOpen(), onChallenge: startChallenge, story: storySave, onStory: startStory,
   onStoryEndFree: () => { leaveToTitle(); startFree(); },
 });
 $('version').textContent = `v${GAME_VERSION}` + (VERSION === 'dev' ? ' (dev)' : ` · build ${VERSION}`);
@@ -418,7 +464,7 @@ function frame(now) {
   // achievement stats
   if (playing && !debug.paused) {
     if (ctrl.mode === 'swim') { ach.add('distance', ctrl.speed * dt); ach.max('maxDepth', -ctrl.pos.y); }
-    else if (ctrl.pos.y > 1 && Math.hypot(ctrl.pos.x - ARCH.x, ctrl.pos.z - ARCH.z) < 7) ach.max('arch', 1);
+    else if (ctrl.pos.y > 1 && world.map === 'main' && Math.hypot(ctrl.pos.x - ARCH.x, ctrl.pos.z - ARCH.z) < 7) ach.max('arch', 1);
   }
   updateAchievements(dt);
   // free swim: discoveries and shells
@@ -446,6 +492,10 @@ function frame(now) {
   shells.group.visible = !run && !story;
   $('hudShells').classList.toggle('hidden', !!run || !!story);
   if (!run && !story) shells.update(dt, time);
+  if (openShells) {
+    openShells.group.visible = !!(story && story.open);
+    if (openShells.group.visible) { openShells.collected = story.got; openShells.update(dt, time); }
+  }
   fx.update(dt, time, ctrl);
   sound.update(dt, ctrl, camera.position.y < waveH(camera.position.x, camera.position.z, time), playing);
   hud.update(dt, ctrl, perf.fps);
@@ -457,10 +507,11 @@ requestAnimationFrame(frame);
 if (params.has('play')) startFree();
 else if (params.get('challenge')) startChallenge(params.get('challenge'));
 else if (params.has('story')) startStory(Number(params.get('story')) || 0);
+else if (params.has('open')) startOpen(Number(params.get('open')) || newSeed());
 
 // handles for automated tests / debugging in the console
 window.__dd = {
-  THREE, scene, camera, renderer, ctrl, input, follow, world, menu, debug, settings, sound, progress, chalView, explore, shells, ach, storyView, storySave, startStory, guide, get story() { return story; },
+  THREE, scene, camera, renderer, ctrl, input, follow, world, menu, debug, settings, sound, progress, chalView, explore, shells, ach, storyView, storySave, startStory, startOpen, guide, get story() { return story; },
   get run() { return run; }, startChallenge, startFree,
   get state() { return state; }, pause, resume, get fps() { return perf.fps; },
 };

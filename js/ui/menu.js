@@ -33,7 +33,7 @@ const HELP = {
 };
 
 export class Menu {
-  constructor(root, { input, settings, sound, progress, mapInfo, achievements, achContext, story, onPlay, onResume, onRestart, onMainMenu, onFreeSwim, onChallenge, onStory, onStoryEndFree }) {
+  constructor(root, { input, settings, sound, progress, mapInfo, achievements, achContext, story, onPlay, onResume, onRestart, onMainMenu, onFreeSwim, onOpen, onChallenge, onStory, onStoryEndFree }) {
     this.mapInfo = mapInfo;
     this.ach = achievements; this.achContext = achContext; this.achSet = SETS[0].id;
     this.progress = progress;
@@ -41,7 +41,7 @@ export class Menu {
     this.root = root;
     this.input = input;
     this.settings = settings;
-    this.cb = { onPlay, onResume, onRestart, onMainMenu, onFreeSwim, onChallenge, onStory, onStoryEndFree };
+    this.cb = { onPlay, onResume, onRestart, onMainMenu, onFreeSwim, onOpen, onChallenge, onStory, onStoryEndFree };
     this.story = story;
     this.mode = 'title';
     this.q = (s) => root.querySelector(s);
@@ -57,6 +57,13 @@ export class Menu {
     this.q('#playBtn').addEventListener('click', () => this.cb.onPlay());
     // modes and challenges
     this.q('#freeBtn').addEventListener('click', () => this.cb.onFreeSwim());
+    // Open World: making the new ocean takes a moment, so say so first
+    this.q('#openBtn').addEventListener('click', () => {
+      const b = this.q('#openBtn'), span = b.querySelector('span'), was = span.textContent;
+      if (b.disabled) return;
+      b.disabled = true; span.textContent = 'Making a brand new ocean...';
+      setTimeout(() => { try { this.cb.onOpen(); } finally { b.disabled = false; span.textContent = was; } }, 60);
+    });
     this.q('#storyBtn').addEventListener('click', () => this.openStory());
     this.q('#storyBack').addEventListener('click', () => this.back());
     this.q('#endFreeBtn').addEventListener('click', () => this.cb.onStoryEndFree());

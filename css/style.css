@@ -207,6 +207,7 @@ body[data-scheme="touch"].playing #touch { display: block; }
 #countdown.go { color: var(--sand); }
 @keyframes count { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.8); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); } }
 .rivalTag { position: absolute; left: 0; top: 0; padding: 2px 9px; border-radius: 999px; background: rgba(5, 40, 60, 0.55); border: 2px solid var(--c, #fff); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.rivalTag.ask { background: rgba(120, 70, 0, 0.75); color: #fff3c4; border-color: #ffd36e; font-size: 14px; }
 @media (max-height: 460px) {
   #chalMain { font-size: 22px; }
   #chalArrow { top: calc(66px + env(safe-area-inset-top)); }

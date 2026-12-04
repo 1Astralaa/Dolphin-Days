@@ -134,8 +134,10 @@ export function createWater() {
   const maps = new Map();
   mesh.userData.useMap = () => {
     const m = mapInfo();
-    if (!maps.has(m.id)) maps.set(m.id, depthTexture(m.extent));
-    mesh.material.uniforms.uDepthMap.value = maps.get(m.id);
+    // rebuilt when a map id gets a new world (Open World makes a fresh one each time)
+    const old = maps.get(m.id);
+    if (!old || old.map !== m) { old?.tex.dispose(); maps.set(m.id, { map: m, tex: depthTexture(m.extent) }); }
+    mesh.material.uniforms.uDepthMap.value = maps.get(m.id).tex;
     mesh.material.uniforms.uMapExtent.value = m.extent;
   };
   mesh.userData.useMap();

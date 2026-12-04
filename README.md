@@ -95,7 +95,18 @@ Press **Play** to choose a mode:
 | Ring Rush | endless rings; each one adds a little less time to the clock | by rings |
 
 - **Story:** a short story in four chapters (see below).
-- **Open World** is coming next.
+- **Open World:** a brand new ocean every time you play (see below).
+
+### Open World
+
+Every time you choose Open World (or press Restart in it), the game makes a new ocean from a random seed, about the size of Free Swim's archipelago. Nothing is saved: it really is brand new each time.
+
+- **Places:** a start island, plus a lighthouse rock, an arch, a blue hole, a shipwreck, sunken ruins and a kelp forest, and three to five surprises (more islands, lagoons, coral gardens). Each gets a random name, and they are spread at least 115 m apart.
+- **Things to do:** discover every place, collect 30 golden shells, collect sparkles, and ride two or three currents between places.
+- **Quests:** about five animals have a **!** over their heads. Swim up to one and it asks for help: find something it lost, race it to a nearby place (hold boost to win), or take a present to another animal.
+- The map (M) shows the ocean, with **?** for places not found yet and **!** for animals who need help.
+
+How it works: `js/world/openMap.js` lays out the world and its sea floor (pure JS, tested in Node); `js/world/openWorld.js` builds the 3D scenery with the same builders as Free Swim's places; `js/modes/openRun.js` runs the game (it works like a Story chapter, so the story's conversation box, arrow and "This way!" camera all work with it). Add `?open=SEED` to the address to play a particular ocean.
 
 ### Story
 
@@ -186,7 +197,9 @@ js/
     places.js        Turtle Cove, Lighthouse Rock, Arch Rock, Blue Hole, shipwreck, ruins, kelp forest, open sea floor
     storyMap.js      Coral Atoll's shape (Story mode's own map; runs in Node)
     storyWorld.js    Coral Atoll's scenery: islands, coral, Rio's Cave, the Old Wreck, kelp, fish
-    world.js         puts the environment together (and switches between the two maps)
+    openMap.js       Open World: lays out a brand new ocean from a seed (places, names, sea floor, shells, currents, quests; runs in Node)
+    openWorld.js     Open World's scenery, built with the same builders as Free Swim's places
+    world.js         puts the environment together (and switches between the maps)
     collision.js     solid rocks and structures: a grid of their triangles, and pushing the dolphin out of them
   audio/sound.js     music (streamed, crossfaded, muffled underwater), ocean ambience, when sounds play
   audio/synth.js     sound effects made in code with Web Audio: splashes, swooshes, bubbles, whistles, clicks, menu notes
@@ -202,13 +215,15 @@ js/
     achievements.js  achievement sets, goals, stats and unlocking (runs in Node)
     story.js         Story mode: chapters, mini-games, conversations, objectives, characters' movement, saving (runs in Node)
     storyFeatures.js Coral Atoll's currents, sparkle trails and Gnash the shark's chase (runs in Node)
-    storyView.js     story characters, hoops, clams, net, currents, sparkles, conversation box, name picker
+    openRun.js       Open World: discoveries, shells, sparkles and the animals' quests (runs in Node)
+    storyView.js     story (and Open World) characters, hoops, clams, net, currents, sparkles, conversation box, name picker
 tools/stamp.py       version-stamps a copy of the site for publishing (cache-busting)
 .github/workflows/   GitHub Pages publishing
 tests/
   sim.test.mjs       headless gameplay + model tests (Node)
   achievements.test.mjs  achievement sets and unlocking (Node)
   story.test.mjs     story places, currents, sparkles, Gnash, and an autopilot that plays the whole story (Node)
+  open.test.mjs      Open World: worlds differ by seed, everything is in open water, and every place, shell and quest can be done (Node)
   collision.test.mjs rocks and structures are solid: the dolphin slides along them (Node)
   withScenery.mjs    builds both maps' scenery so `npm run test:solid` reruns the autopilots with rocks solid
   challenges.test.mjs challenge courses, medals and rivals, checked with an autopilot (Node)
@@ -255,8 +270,6 @@ Every number that affects how the dolphin moves is in `js/config.js`, with comme
 
 ## Next steps (ideas)
 
-- Story mode: a short story that names the dolphin and introduces the other characters
-- Open World: a randomly generated world to explore
 - More sea life around the new places (mantas at the Blue Hole, fish at the wreck)
 - Collectibles (shells) and more challenges
 - Sea life to interact with (swim with turtles, a pod of wild dolphins)

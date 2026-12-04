@@ -162,7 +162,7 @@ export function cleanName(s) {
 // ---------- characters that swim around ----------
 function waterY(x, y, z) { return clamp(y, groundH(x, z) + 1.2, -0.9); }
 
-class Npc {
+export class Npc {
   constructor(id, at) {
     this.id = id;
     this.pos = { x: at.x, y: at.y, z: at.z };

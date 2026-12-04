@@ -27,13 +27,15 @@ function scallopGeometry() {
 }
 
 export class ShellsView {
-  constructor(scene) {
-    this.mesh = new THREE.InstancedMesh(scallopGeometry(), makeMaterial({ emissive: '#7a5200', key: 'shell' }), SHELLS.length);
+  // list: where the shells are (Free Swim's, or an Open World's)
+  constructor(scene, list = SHELLS) {
+    this.list = list;
+    this.mesh = new THREE.InstancedMesh(scallopGeometry(), makeMaterial({ emissive: '#7a5200', key: 'shell' }), list.length);
     this.mesh.frustumCulled = false;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     // a soft halo behind each shell (always faces the camera)
     const halo = new THREE.SpriteMaterial({ map: haloTexture(), color: '#ffe9a0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 });
-    this.halos = SHELLS.map(() => { const s = new THREE.Sprite(halo); s.scale.setScalar(3.2); return s; });
+    this.halos = list.map(() => { const s = new THREE.Sprite(halo); s.scale.setScalar(3.2); return s; });
     this.group = new THREE.Group();
     this.group.add(this.mesh, ...this.halos);
     scene.add(this.group);
@@ -41,9 +43,13 @@ export class ShellsView {
     this.collected = new Set();
   }
   sync(explore) { this.collected = new Set([...explore.got]); }
+  dispose() {
+    this.group.removeFromParent();
+    this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.halos[0]?.material.dispose();
+  }
   update(dt, t) {
     const o = this.o;
-    SHELLS.forEach((s, i) => {
+    this.list.forEach((s, i) => {
       const gone = this.collected.has(i);
       o.position.set(s.x, s.y + Math.sin(t * 1.6 + i) * 0.15, s.z);
       o.rotation.set(0, t * 1.2 + i, 0);
