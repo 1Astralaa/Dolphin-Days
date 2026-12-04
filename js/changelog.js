@@ -3,6 +3,14 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.7.3',
+    date: '2026-12-04',
+    title: 'Icons in every browser',
+    changes: [
+      'Home screen icon now offered in every size and style that Chrome, Brave, Opera, Edge and others look for',
+    ],
+  },
+  {
     version: '0.7.2',
     date: '2026-12-04',
     title: 'Home screen icon fix',
