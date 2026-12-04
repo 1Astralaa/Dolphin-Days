@@ -1,0 +1,11 @@
+Music in this folder is by Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+http://creativecommons.org/licenses/by/4.0/
+
+  menu-island-meet-and-greet.mp3  "Island Meet and Greet"
+  game-moonlight-beach.mp3        "Moonlight Beach"
+  game-tiki-bar-mixer.mp3         "Tiki Bar Mixer"
+  game-rainbows.mp3               "Rainbows"
+
+Source files from https://incompetech.com/music/royalty-free/ , re-encoded to 96 kbps MP3 with
+matched loudness for the web. The credits are also shown in the game's menu (Credits).

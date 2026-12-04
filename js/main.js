@@ -11,6 +11,8 @@ import { Menu } from './ui/menu.js';
 import { loadSettings } from './core/settings.js';
 import { VERSION } from './version.js';
 import { GAME_VERSION } from './changelog.js';
+import { Sound } from './audio/sound.js';
+import { waveH } from './world/heights.js';
 
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -68,8 +70,10 @@ const idleInput = { x: 0, y: 0, boost: false, jump: false };
 const debug = { paused: false, freeCam: false };
 const body = document.body;
 
+const sound = new Sound(settings);
 function enterPlay() {
   state = 'playing';
+  sound.setMusic('game');
   menu.hide();
   $('hud').classList.remove('hidden');
   body.classList.add('playing');
@@ -88,6 +92,7 @@ function pause() {
   if (state !== 'playing') return;
   state = 'paused'; pausedAt = performance.now();
   body.classList.add('paused');
+  sound.setPaused(true);
   input.kbm.unlock();
   menu.show('pause');
 }
@@ -101,10 +106,11 @@ function toMainMenu() {
   input.kbm.unlock();
   $('hud').classList.add('hidden');
   body.classList.remove('playing', 'paused');
+  sound.setMusic('menu');
   menu.show('title');
 }
 
-const menu = new Menu($('menu'), { input, settings, onPlay: start, onResume: resume, onRestart: restart, onMainMenu: toMainMenu });
+const menu = new Menu($('menu'), { input, settings, sound, onPlay: start, onResume: resume, onRestart: restart, onMainMenu: toMainMenu });
 $('version').textContent = `v${GAME_VERSION}` + (VERSION === 'dev' ? ' (dev)' : ` · build ${VERSION}`);
 $('menuBtn').addEventListener('click', pause);
 input.kbm.onLockChange = (locked) => {
@@ -112,7 +118,7 @@ input.kbm.onLockChange = (locked) => {
   if (!locked && state === 'playing' && input.scheme === 'kbm') pause(); // Esc releases the mouse -> menu
 };
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && menu.visible && $('menu').dataset.view === 'news') { menu.closeNews(); return; }
+  if (e.code === 'Escape' && menu.visible && $('menu').dataset.view !== 'main') { sound.ui('back'); menu.closeNews(); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (state === 'playing') pause();
     else if (state === 'paused' && performance.now() - pausedAt > 300) resume();
@@ -141,11 +147,13 @@ function frame(now) {
     if (e.type === 'bump') { follow.addShake(0.5); input.rumble(0.6); }
   }
   hud.onEvents(events);
+  sound.onEvents(events, playing);
 
   dolphin.sync(ctrl);
   if (!debug.freeCam) follow.update(dt, ctrl, time, playing || state === 'paused' ? input.out.aim : null);
   world.update(dt, time, camera, ctrl.pos);
   fx.update(dt, time, ctrl);
+  sound.update(dt, ctrl, camera.position.y < waveH(camera.position.x, camera.position.z, time), playing);
   hud.update(dt, ctrl, perf.fps);
   adaptQuality(dt);
   renderer.render(scene, camera);
@@ -155,4 +163,4 @@ requestAnimationFrame(frame);
 if (params.has('play')) start();
 
 // handles for automated tests / debugging in the console
-window.__dd = { THREE, scene, camera, renderer, ctrl, input, follow, world, menu, debug, settings, get state() { return state; }, pause, resume, get fps() { return perf.fps; } };
+window.__dd = { THREE, scene, camera, renderer, ctrl, input, follow, world, menu, debug, settings, sound, get state() { return state; }, pause, resume, get fps() { return perf.fps; } };

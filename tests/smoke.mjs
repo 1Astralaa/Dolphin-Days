@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const ROOT = path.resolve(process.env.DD_ROOT || path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.mp3': 'audio/mpeg' };
 const out = process.argv[2] || 'tests/screens';
 const base = process.argv[3] || 'http://dolphin.local/';
 fs.mkdirSync(out, { recursive: true });
@@ -51,6 +51,17 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   const shot = (name) => page.screenshot({ path: `${out}/${name}.png` });
 
   await shot('01-title');
+  // sound: nothing starts before the player interacts (browser rule); the first click starts the title music
+  check(!(await dd(page, () => !!window.__dd.sound.ctx)), 'no audio before the first click');
+  await page.mouse.click(10, 300);
+  await page.waitForFunction(() => window.__dd.sound.ctx?.state === 'running' && window.__dd.sound.menuDeck.el.currentTime > 0.3, null, { timeout: 8000 }).catch(() => {});
+  check(await dd(page, () => window.__dd.sound.menuDeck.el.currentTime > 0.3 && /menu-/.test(window.__dd.sound.menuDeck.el.src)), 'title music plays after the first click');
+  await page.click('#musicDown'); await page.click('#sfxUp');
+  check(await dd(page, () => { const s = JSON.parse(localStorage.getItem('dolphin-days-settings-v1')); return s.musicVol === 5 && s.sfxVol === 9; }), 'music and sound volume can be changed and are saved');
+  await page.click('#musicUp'); await page.click('#sfxDown');
+  await page.click('#creditsBtn');
+  check(/Kevin MacLeod/.test(await page.textContent('#creditsList')) && /Attribution 4\.0/.test(await page.textContent('#creditsList')), 'credits show the music licence');
+  await page.click('#creditsBack');
   check(await dd(page, () => window.__dd.settings.scheme) === 'kbm', 'desktop defaults to Mouse & Keyboard');
   check(await dd(page, () => !!document.querySelector('[data-scheme="kbm"].on')), 'title screen shows the selected scheme');
 
@@ -68,6 +79,8 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await page.click('#playBtn');
   await wait(2000);
   check(await dd(page, () => window.__dd.state) === 'playing', 'Play starts the game');
+  check(await dd(page, () => { const s = window.__dd.sound; return !s.gameDeck.el.paused && /game-/.test(s.gameDeck.el.src) && s.gameDeck.gain.gain.value > 0.5 && s.menuDeck.gain.gain.value < 0.5; }),
+    'game music fades in and the title music fades out');
   await shot('02-swim-underwater');
 
   // mouse steering: simulate captured-mouse movement (pointer lock can't engage headless)
@@ -105,10 +118,10 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   // aim up with the mouse and swim to the surface
   await dd(page, () => { for (let i = 0; i < 5; i++) document.dispatchEvent(new MouseEvent('mousemove', { movementX: 0, movementY: -30 })); });
   await page.keyboard.down('KeyW');
-  await until(() => window.__dd.ctrl.atSurface, 15000);
+  const surfaced = await until(() => window.__dd.ctrl.atSurface, 15000); // (it may hop out a moment later)
   await dd(page, () => { const k = window.__dd.input.kbm; k.aim.pitch = 0; });
   await page.keyboard.up('KeyW');
-  check(await dd(page, () => window.__dd.ctrl.atSurface), 'aiming up + W swims to the surface');
+  check(surfaced, 'aiming up + W swims to the surface');
   await wait(1000);
   await shot('04-surface');
 

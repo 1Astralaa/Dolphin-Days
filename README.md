@@ -74,12 +74,22 @@ To record an update, add an entry at the top of `js/changelog.js`:
 
 Its version becomes the game version shown at the bottom of the menu.
 
+## Sound and music
+
+- **Music:** real, royalty-free tracks by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The licence only requires a credit, which is shown in the game's **Credits** page and in `assets/music/CREDITS.txt`. The tracks are re-encoded to 96 kbps MP3 (about 12 MB in total) and stream as they play, so they don't slow down loading.
+  - Title screen: "Island Meet and Greet"
+  - In game (shuffled): "Moonlight Beach", "Tiki Bar Mixer", "Rainbows"
+- **Sound effects** are generated in code (`js/audio/synth.js`), so there are no sound files to download.
+- Browsers only allow sound after the player clicks, taps or presses a key, so audio starts on the first interaction.
+- To change the music, put new MP3s in `assets/music/`, then update the lists at the top of `js/audio/sound.js` and the credits.
+
 ## Project layout
 
 ```
 index.html           page, HUD, touch controls, title screen
 css/style.css        all UI styling
 lib/                 vendored three.js r160 (MIT): the only dependency
+assets/music/        music tracks (Kevin MacLeod, CC BY 4.0; see CREDITS.txt there)
 js/
   main.js            bootstrap, game states (title / playing / paused), main loop, adaptive resolution
   config.js          ALL gameplay tuning (speeds, turning, jump, camera)
@@ -108,6 +118,8 @@ js/
     reef.js          corals, sponges, sea fans, anemones, seaweed, starfish, fish schools
     atmosphere.js    above/below-water switch: fog, light shafts, floating particles
     world.js         puts the environment together
+  audio/sound.js     music (streamed, crossfaded, muffled underwater), ocean ambience, when sounds play
+  audio/synth.js     sound effects made in code with Web Audio: splashes, swooshes, bubbles, whistles, clicks, menu notes
   fx/splash.js       spray, foam rings and bubbles (fixed-size pools)
   ui/hud.js          depth / speed readout and jump toasts
   ui/menu.js         title screen + pause menu with the control-scheme picker
@@ -156,7 +168,6 @@ Every number that affects how the dolphin moves is in `js/config.js`, with comme
 
 ## Next steps (ideas)
 
-- Sound: waves, splashes, dolphin clicks and music
 - Collectibles (rings, shells) and a simple goal loop
 - Sea life to interact with: turtles, rays, other dolphins
 - More settings: touch control size and graphics quality

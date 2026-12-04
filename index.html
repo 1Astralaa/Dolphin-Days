@@ -88,10 +88,17 @@
         <div class="opt only-kbm"><span>Mouse sensitivity</span>
           <button id="sensDown" class="small" aria-label="Lower">−</button><span id="sensVal">1x</span><button id="sensUp" class="small" aria-label="Higher">+</button>
         </div>
+        <div class="opt"><span>Music</span>
+          <button id="musicDown" class="small" aria-label="Quieter music">−</button><span id="musicVal" class="val">6</span><button id="musicUp" class="small" aria-label="Louder music">+</button>
+        </div>
+        <div class="opt"><span>Sounds</span>
+          <button id="sfxDown" class="small" aria-label="Quieter sounds">−</button><span id="sfxVal" class="val">8</span><button id="sfxUp" class="small" aria-label="Louder sounds">+</button>
+        </div>
       </div>
     </div>
     <div class="links">
       <button id="newsBtn" class="small">What's new <span id="newsBadge" class="badge">NEW</span></button>
+      <button id="creditsBtn" class="small">Credits</button>
     </div>
     <div id="version"></div>
   </div>
@@ -101,6 +108,13 @@
     <h2 class="news-title">What's new</h2>
     <div id="newsList"></div>
     <div class="actions"><button id="newsBack" class="primary">Back</button></div>
+  </div>
+
+  <!-- credits -->
+  <div class="card view-credits">
+    <h2 class="news-title">Credits</h2>
+    <div id="creditsList" class="credits"></div>
+    <div class="actions"><button id="creditsBack" class="primary">Back</button></div>
   </div>
 </div>
 

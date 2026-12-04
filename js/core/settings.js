@@ -9,7 +9,7 @@ function defaultScheme() {
   return coarse ? 'touch' : 'kbm';
 }
 
-const DEFAULTS = { scheme: null, invertY: false, mouseSens: 1, seenVersion: null };
+const DEFAULTS = { scheme: null, invertY: false, mouseSens: 1, musicVol: 6, sfxVol: 8, seenVersion: null };
 
 export function loadSettings() {
   let saved = {};
@@ -17,6 +17,7 @@ export function loadSettings() {
   const s = { ...DEFAULTS, ...saved };
   if (!SCHEMES.includes(s.scheme)) s.scheme = defaultScheme();
   s.mouseSens = Math.min(3, Math.max(0.25, Number(s.mouseSens) || 1));
+  for (const k of ['musicVol', 'sfxVol']) s[k] = Math.min(10, Math.max(0, Math.round(Number.isFinite(+s[k]) ? +s[k] : DEFAULTS[k])));
   return s;
 }
 

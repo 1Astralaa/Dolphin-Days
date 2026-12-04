@@ -3,6 +3,19 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.6.0',
+    date: '2026-12-04',
+    title: 'Sound and music',
+    changes: [
+      'Music: a sunny island tune on the title screen and a relaxed tropical playlist while you swim',
+      'Music and sounds go muffled when you dive underwater',
+      'Splashes, tail swooshes, rushing water at speed, bubbles, waves and the dolphin\'s breath',
+      'The dolphin whistles, clicks and chatters, and cheers after big jumps and spins',
+      'Menu button sounds, plus Music and Sounds volume options',
+      'New Credits page',
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-04',
     title: 'A more lifelike dolphin',

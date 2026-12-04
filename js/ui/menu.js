@@ -2,6 +2,7 @@
 // Works with mouse, touch and controller (D-pad / stick to move, A to choose, B / Start to go back).
 import { saveSettings } from '../core/settings.js';
 import { CHANGELOG, GAME_VERSION } from '../changelog.js';
+import { MUSIC_CREDITS } from '../audio/sound.js';
 
 const HELP = {
   kbm: [
@@ -27,7 +28,8 @@ const HELP = {
 };
 
 export class Menu {
-  constructor(root, { input, settings, onPlay, onResume, onRestart, onMainMenu }) {
+  constructor(root, { input, settings, sound, onPlay, onResume, onRestart, onMainMenu }) {
+    this.sound = sound;
     this.root = root;
     this.input = input;
     this.settings = settings;
@@ -51,7 +53,19 @@ export class Menu {
     this.q('#sensUp').addEventListener('click', () => this.changeSens(0.25));
     this.q('#newsBtn').addEventListener('click', () => this.openNews());
     this.q('#newsBack').addEventListener('click', () => this.closeNews());
+    this.q('#creditsBtn').addEventListener('click', () => this.openView('credits', '#creditsBack'));
+    this.q('#creditsBack').addEventListener('click', () => this.closeNews());
+    for (const [id, key, d] of [['#musicDown', 'musicVol', -1], ['#musicUp', 'musicVol', 1], ['#sfxDown', 'sfxVol', -1], ['#sfxUp', 'sfxVol', 1]]) {
+      this.q(id).addEventListener('click', () => this.changeVol(key, d));
+    }
+    // button sounds (Play / Back get their own)
+    root.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      this.sound?.ui(b.id === 'playBtn' || b.id === 'resumeBtn' ? 'play' : b.id === 'newsBack' || b.id === 'creditsBack' ? 'back' : 'click');
+    });
     this.buildNews();
+    this.buildCredits();
     this.render();
   }
 
@@ -69,6 +83,7 @@ export class Menu {
 
   primaryButton() {
     if (this.root.dataset.view === 'news') return this.q('#newsBack');
+    if (this.root.dataset.view === 'credits') return this.q('#creditsBack');
     return this.q(this.mode === 'title' ? '#playBtn' : '#resumeBtn');
   }
 
@@ -89,6 +104,33 @@ export class Menu {
       list.append(div);
     }
   }
+  buildCredits() {
+    const el = this.q('#creditsList');
+    el.textContent = '';
+    const add = (tag, text) => { const n = document.createElement(tag); n.textContent = text; el.append(n); return n; };
+    add('h3', 'Music');
+    for (const [title, where] of MUSIC_CREDITS) add('p', `"${title}" (${where})`).className = 'song';
+    const p = add('p', 'Kevin MacLeod (');
+    const a1 = document.createElement('a'); a1.href = 'https://incompetech.com'; a1.target = '_blank'; a1.rel = 'noopener'; a1.textContent = 'incompetech.com';
+    p.append(a1, ')'); p.append(document.createElement('br'), 'Licensed under Creative Commons: By Attribution 4.0');
+    p.append(document.createElement('br'));
+    const a2 = document.createElement('a'); a2.href = 'https://creativecommons.org/licenses/by/4.0/'; a2.target = '_blank'; a2.rel = 'noopener'; a2.textContent = 'creativecommons.org/licenses/by/4.0';
+    p.append(a2);
+    add('h3', 'Sound effects');
+    add('p', 'Made in code for Dolphin Days (no recordings).');
+    add('h3', '3D engine');
+    add('p', 'three.js (MIT licence)');
+  }
+  openView(view, backSel) {
+    this.root.dataset.view = view;
+    this.render();
+    if (this.input.gamepad.connected) this.focus(this.q(backSel));
+  }
+  changeVol(key, d) {
+    this.settings[key] = Math.min(10, Math.max(0, this.settings[key] + d));
+    this.save(); this.render();
+    this.sound?.applyVolume();
+  }
   openNews() {
     this.root.dataset.view = 'news';
     this.q('#newsList').scrollTop = 0;
@@ -97,9 +139,10 @@ export class Menu {
     if (this.input.gamepad.connected) this.focus(this.q('#newsBack'));
   }
   closeNews() {
+    const from = this.root.dataset.view;
     this.root.dataset.view = 'main';
     this.render();
-    if (this.input.gamepad.connected) this.focus(this.q('#newsBtn'));
+    if (this.input.gamepad.connected) this.focus(this.q(from === 'credits' ? '#creditsBtn' : '#newsBtn'));
   }
 
   chooseScheme(s) {
@@ -128,6 +171,8 @@ export class Menu {
     this.invertBtn.classList.toggle('on', s.invertY);
     this.sensVal.textContent = `${s.mouseSens.toFixed(2).replace(/0$/, '')}x`;
     this.q('#newsBadge').classList.toggle('hidden', s.seenVersion === GAME_VERSION);
+    this.q('#musicVal').textContent = s.musicVol;
+    this.q('#sfxVal').textContent = s.sfxVol;
     this.renderPadStatus();
   }
 
@@ -165,7 +210,7 @@ export class Menu {
     const list = this.focusables();
     let cur = list.indexOf(this.root.querySelector('.pad-focus'));
     for (const ev of events) {
-      if (this.root.dataset.view === 'news' && (ev === 'back' || ev === 'start')) { this.closeNews(); return; }
+      if (this.root.dataset.view !== 'main' && (ev === 'back' || ev === 'start')) { this.sound?.ui('back'); this.closeNews(); return; }
       if (ev === 'start') { this.mode === 'title' ? this.cb.onPlay() : this.cb.onResume(); return; }
       if (ev === 'back' && this.mode === 'pause') { this.cb.onResume(); return; }
       if (ev === 'select') {
@@ -176,13 +221,14 @@ export class Menu {
         continue;
       }
       if (cur < 0) { this.focus(this.primaryButton()); cur = list.indexOf(this.primaryButton()); continue; }
-      if (this.root.dataset.view === 'news' && (ev === 'up' || ev === 'down')) {
-        this.q('#newsList').scrollBy({ top: ev === 'up' ? -120 : 120, behavior: 'smooth' });
+      if (this.root.dataset.view !== 'main' && (ev === 'up' || ev === 'down')) {
+        this.q(this.root.dataset.view === 'news' ? '#newsList' : '#creditsList').scrollBy({ top: ev === 'up' ? -120 : 120, behavior: 'smooth' });
         continue;
       }
       const step = ev === 'up' || ev === 'left' ? -1 : 1;
       cur = (cur + step + list.length) % list.length;
       this.focus(list[cur]);
+      this.sound?.ui('move');
     }
   }
 }
