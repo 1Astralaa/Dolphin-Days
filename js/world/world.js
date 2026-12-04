@@ -6,6 +6,7 @@ import { createWater } from './water.js';
 import { createSky } from './sky.js';
 import { createIsland } from './island.js';
 import { createReef } from './reef.js';
+import { createSeaLife } from './sealife.js';
 import { createAtmosphere } from './atmosphere.js';
 
 export function createWorld(scene) {
@@ -16,15 +17,17 @@ export function createWorld(scene) {
 
   const sky = createSky();
   const reef = createReef();
-  scene.add(sky.group, createTerrain(), createIsland(), reef.group, createWater());
+  const life = createSeaLife();
+  scene.add(sky.group, createTerrain(), createIsland(), reef.group, life.group, createWater());
   const atmosphere = createAtmosphere(scene, { sky, hemi, sun });
 
   return {
-    atmosphere,
+    atmosphere, life,
     update(dt, t, camera, dolphinPos) {
       SHARED.uTime.value = t;
       sky.update(camera);
       reef.update(dt, t, dolphinPos);
+      life.update(dt, t);
       atmosphere.update(dt, t, camera);
     },
   };

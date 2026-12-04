@@ -3,6 +3,19 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.7.0',
+    date: '2026-12-04',
+    title: 'A livelier ocean',
+    changes: [
+      'New sea life: sea turtles, manta rays, stingrays and jellyfish',
+      'Crabs scuttle along the beach and seagulls circle the island',
+      'Kelp forests at the edge of the reef and seagrass meadows in the lagoon',
+      'New tube corals, sea urchins and giant clams',
+      'Flowering bushes and grass on the island',
+      'Game music no longer stops music from other apps (like Spotify) on phones',
+    ],
+  },
+  {
     version: '0.6.3',
     date: '2026-12-04',
     title: 'Home screen icon',

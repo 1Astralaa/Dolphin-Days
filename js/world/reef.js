@@ -64,6 +64,36 @@ function starfish(r) {
   return [part(g, pick(r, ['#ff6b35', '#ff3e6c', '#ffb703']), mat([0, 0.08, 0], [-Math.PI / 2, r() * TAU, 0]))];
 }
 
+function tubes(r) {
+  // clusters of tube coral: tall open pipes in cool colours
+  const parts = [], col = pick(r, ['#70a1ff', '#a55eea', '#48dbfb', '#ff9ff3']), n = 4 + Math.floor(r() * 5);
+  for (let i = 0; i < n; i++) {
+    const h = range(r, 0.5, 1.6), rad = range(r, 0.08, 0.15);
+    const g = new THREE.CylinderGeometry(rad * 1.2, rad, h, 6, 1, true);
+    g.translate(0, h / 2, 0);
+    parts.push(part(g, (x, y) => (y > h * 0.85 ? '#ffffff' : col), mat([range(r, -0.35, 0.35), 0, range(r, -0.35, 0.35)], [range(r, -0.3, 0.3), 0, range(r, -0.3, 0.3)]), 0.05, r));
+  }
+  return parts;
+}
+function urchin(r) {
+  // a spiky dark sea urchin (sits among rocks and coral)
+  const s = range(r, 0.6, 1);
+  const parts = [part(new THREE.IcosahedronGeometry(0.16, 0), '#2a1f3d', mat([0, 0.12, 0], [0, 0, 0], [s, s * 0.8, s]))];
+  for (let i = 0; i < 14; i++) {
+    const a = r() * TAU, e = range(r, -0.2, 1.3);
+    const g = new THREE.ConeGeometry(0.015, 0.4 * s, 3);
+    g.translate(0, 0.2 * s, 0);
+    parts.push(part(g, '#3b2a55', mat([0, 0.12, 0], [Math.cos(a) * (Math.PI / 2 - e), 0, Math.sin(a) * (Math.PI / 2 - e)])));
+  }
+  return parts;
+}
+function clam(r) {
+  // giant clam: two wavy shells, slightly open, with a bright blue-purple mantle
+  const s = range(r, 0.6, 1.1), lip = pick(r, ['#3ec1ff', '#7d5fff', '#1dd1a1']);
+  const shell = (rot) => part(jitterVerts(new THREE.SphereGeometry(0.45, 7, 3, 0, Math.PI), 0.04, r() * 9), '#d8d0b8', mat([0, 0.2, 0], [0, 0, rot], [s, s * 0.7, s * 1.2]), 0.06, r);
+  return [shell(-0.25), shell(Math.PI + 0.25), part(new THREE.BoxGeometry(0.05, 0.12, 0.85), lip, mat([0, 0.35 * s, 0], [0, 0, 0], [s, s, s * 1.1]))];
+}
+
 // ---------- swaying things (double-sided, weight in aSway) ----------
 function weed(r, tall) {
   const parts = [], n = 2 + Math.floor(r() * 4), col = pick(r, WEED);
@@ -85,6 +115,45 @@ function weed(r, tall) {
   }
   return parts;
 }
+// kelp: a long stalk up towards the light, with leaf blades along it
+function kelp(r, H) {
+  const pos = [], col = pick(r, ['#7a8f2a', '#8b7a2b', '#5f7d2a', '#9a9a35']);
+  const segs = Math.max(4, Math.round(H / 1.6)), w = 0.07, bend = range(r, -0.6, 0.6);
+  const xAt = (y) => bend * (y / H) ** 2;
+  for (let s = 0; s < segs; s++) {
+    const y0 = s / segs * H, y1 = (s + 1) / segs * H, x0 = xAt(y0), x1 = xAt(y1);
+    pos.push(x0 - w, y0, 0, x0 + w, y0, 0, x1 - w, y1, 0, x1 - w, y1, 0, x0 + w, y0, 0, x1 + w, y1, 0);
+    // long ribbon-like blades on alternating sides, streaming upwards with the current
+    for (const side of [1, -1]) {
+      const by = y0 + (side > 0 ? 0.25 : 0.75) * (y1 - y0), L = range(r, 1.1, 1.9), bw = 0.22;
+      const bx = xAt(by), ang = range(r, 0.5, 0.9), tw = range(r, -0.5, 0.5);
+      const mx = bx + side * Math.sin(ang) * L * 0.5, my = by + Math.cos(ang) * L * 0.5;
+      const tip = [bx + side * Math.sin(ang) * L, by + Math.cos(ang) * L, tw];
+      pos.push(bx, by - bw * 0.5, 0, mx + side * bw * 0.4, my - bw, tw * 0.5, mx - side * bw * 0.4, my + bw, tw * 0.5);
+      pos.push(mx - side * bw * 0.4, my + bw, tw * 0.5, mx + side * bw * 0.4, my - bw, tw * 0.5, ...tip);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const p = part(g, col, mat([0, 0, 0], [0, r() * TAU, 0]), 0.1, r);
+  addFloatAttr(p, 'aSway', (x, y) => clamp(y / 5, 0, 1.7));
+  return [p];
+}
+// seagrass: a tuft of thin blades (meadows are made of many tufts)
+function grassTuft(r) {
+  const pos = [], n = 7 + Math.floor(r() * 6);
+  for (let i = 0; i < n; i++) {
+    const x = range(r, -0.5, 0.5), z = range(r, -0.5, 0.5), h = range(r, 0.35, 0.95), a = r() * TAU, lean = range(r, -0.15, 0.15);
+    const dx = Math.cos(a) * 0.035, dz = Math.sin(a) * 0.035;
+    pos.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + lean, h, z + lean * 0.5);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const p = part(g, (cx, cy, cz, f) => ['#3fa34d', '#57b84a', '#2e8b57', '#6cc24a'][f % 4]);
+  addFloatAttr(p, 'aSway', (x, y) => clamp(y * 0.5, 0, 0.5));
+  return [p];
+}
+
 function fan(r) {
   const s = range(r, 0.9, 1.8);
   const g = new THREE.CircleGeometry(1, 9, 0, Math.PI);
@@ -182,7 +251,7 @@ export function createReef() {
     for (const g of parts) list.push(g.applyMatrix4(m));
   };
 
-  const builders = [[brain, 3], [staghorn, 3], [table, 2], [sponges, 2], [rock, 2], [starfish, 1]];
+  const builders = [[brain, 3], [staghorn, 3], [table, 2], [sponges, 2], [rock, 2], [starfish, 1], [tubes, 2], [urchin, 1.5], [clam, 1]];
   const total = builders.reduce((a, b) => a + b[1], 0);
   const chooseBuilder = () => {
     let k = r() * total;
@@ -190,7 +259,31 @@ export function createReef() {
     return brain;
   };
 
-  for (let i = 0; i < 2600; i++) {
+  // kelp forests where the reef shelf drops away into deeper water
+  for (let k = 0, groves = 0; k < 400 && groves < 9; k++) {
+    const a = r() * TAU, d = range(r, 90, 200), cx = Math.cos(a) * d, cz = Math.sin(a) * d, h = groundH(cx, cz);
+    if (h > -9 || h < -16) continue;
+    groves++;
+    for (let i = 0; i < 26; i++) {
+      const x = cx + range(r, -9, 9), z = cz + range(r, -9, 9), hh = groundH(x, z);
+      if (hh > -6) continue;
+      place(swayParts, kelp(r, -hh - range(r, 0.8, 3)), x, z);
+    }
+  }
+  // seagrass meadows on the sandy lagoon floor
+  for (let k = 0, patches = 0; k < 600 && patches < 30; k++) {
+    const a = r() * TAU, d = range(r, 45, 110), cx = Math.cos(a) * d, cz = Math.sin(a) * d, h = groundH(cx, cz);
+    if (h > -1.8 || h < -7 || islandT(cx, cz) < 1.04) continue;
+    patches++;
+    const n = 55 + Math.floor(r() * 35), rad = range(r, 3, 7);
+    for (let i = 0; i < n; i++) {
+      const ang = r() * TAU, dd = Math.sqrt(r()) * rad, x = cx + Math.cos(ang) * dd, z = cz + Math.sin(ang) * dd;
+      if (groundH(x, z) > -1.5) continue;
+      place(swayParts, grassTuft(r), x, z, range(r, 0.8, 1.4));
+    }
+  }
+
+  for (let i = 0; i < 3200; i++) {
     const a = r() * TAU, d = range(r, 30, 230), x = Math.cos(a) * d, z = Math.sin(a) * d;
     const h = groundH(x, z), reef = reefAmount(x, z);
     if (h > -1.6 || islandT(x, z) < 1.02) continue;              // keep clear of the beach

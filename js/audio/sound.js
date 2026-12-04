@@ -7,11 +7,14 @@
 //   underwater  -> music and water sounds are muffled while the camera is below the surface
 import * as S from './synth.js';
 
+// Each song is cut into pieces (CHUNK seconds of new music + ~1 s of overlap) so it can be played
+// through Web Audio without unpacking a whole song into memory. Web Audio, unlike an <audio>
+// element, doesn't take over the phone's audio, so music from other apps (Spotify...) keeps playing.
+const CHUNK = 20;
 const MUSIC = {
-  menu: ['assets/music/menu-island-meet-and-greet.mp3'],
-  game: ['assets/music/game-moonlight-beach.mp3', 'assets/music/game-tiki-bar-mixer.mp3', 'assets/music/game-rainbows.mp3'],
+  menu: [{ dir: 'menu-island-meet-and-greet', chunks: 11 }],
+  game: [{ dir: 'game-moonlight-beach', chunks: 17 }, { dir: 'game-tiki-bar-mixer', chunks: 11 }, { dir: 'game-rainbows', chunks: 11 }],
 };
-// credits for the music (Creative Commons: By Attribution 4.0), shown in the menu
 export const MUSIC_CREDITS = [
   ['Island Meet and Greet', 'title screen'],
   ['Moonlight Beach', 'in game'],
@@ -21,37 +24,115 @@ export const MUSIC_CREDITS = [
 
 const level = (v) => Math.pow(Math.max(0, Math.min(10, v)) / 10, 2); // 0..10 setting -> gain
 
-// one music player: an <audio> element (streams, so nothing big is decoded up front) with a fader
+// Where does piece b start inside piece a? Nominally CHUNK seconds in, but MP3 decoders add a few
+// ms of delay that differs between pieces and browsers, so match the overlapping audio exactly.
+export function alignOffset(a, b) {
+  const sr = a.sampleRate, A = a.getChannelData(0), B = b.getChannelData(0);
+  const guess = Math.round(CHUNK * sr), R = Math.round(0.06 * sr), W = 4096, q0 = Math.round(0.1 * sr);
+  if (guess + q0 + R + W >= A.length || q0 + W >= B.length) return guess;
+  const score = (lag, step) => {
+    let ab = 0, aa = 1e-9;
+    for (let k = 0; k < W; k += step) { const x = A[guess + q0 + lag + k], y = B[q0 + k]; ab += x * y; aa += x * x; }
+    return ab / Math.sqrt(aa);
+  };
+  let best = 0, bestS = -Infinity;
+  for (let lag = -R; lag <= R; lag += 4) { const sc = score(lag, 4); if (sc > bestS) { bestS = sc; best = lag; } }
+  const coarse = best; bestS = -Infinity;
+  for (let lag = coarse - 4; lag <= coarse + 4; lag++) { const sc = score(lag, 1); if (sc > bestS) { bestS = sc; best = lag; } }
+  return guess + best;
+}
+
+// one music player: streams a playlist piece by piece (loads the next piece a few seconds early),
+// with a fader for switching between menu and game music
 class Deck {
-  constructor(sound, list) {
+  constructor(sound, tracks) {
     this.ctx = sound.ctx;
-    this.list = list;
-    this.i = Math.floor(Math.random() * list.length);
-    this.el = new Audio();
-    this.el.preload = 'none';
-    this.el.loop = list.length === 1;
-    this.el.addEventListener('ended', () => this.next());
+    this.tracks = tracks;
+    this.ti = Math.floor(Math.random() * tracks.length); this.ci = 0;   // next piece to load
     this.gain = this.ctx.createGain();
     this.gain.gain.value = 0;
-    this.ctx.createMediaElementSource(this.el).connect(this.gain).connect(sound.musicIn);
-    this.on = false;
+    this.gain.connect(sound.musicIn);
+    this.on = false; this.loading = false; this.retryAt = 0;
+    this.cur = null;          // the piece playing now: { src, g, buf, start, ti, ci, url }
+    this.live = new Set();    // every source still scheduled or playing
+    this.gen = 0;             // bumps when stopped, so late downloads are ignored
     this.stopTimer = 0;
   }
-  next() { this.i = (this.i + 1) % this.list.length; this.el.src = this.list[this.i]; this.play(); }
-  play() {
-    if (!this.el.src) this.el.src = this.list[this.i];
-    this.el.play().catch(() => {});
-  }
+  url(ti, ci) { return `assets/music/${this.tracks[ti].dir}/${String(ci).padStart(2, '0')}.mp3`; }
+  get playing() { return !!this.cur && this.cur.start <= this.ctx.currentTime; }
+
   fade(to, seconds) {
     clearTimeout(this.stopTimer);
     const g = this.gain.gain, now = this.ctx.currentTime;
     g.cancelScheduledValues(now);
     g.setValueAtTime(g.value, now);
     g.linearRampToValueAtTime(to, now + seconds);
-    if (to > 0) { this.on = true; this.play(); } else {
+    if (to > 0) { this.on = true; this.tick(); } else if (this.on) {
       this.on = false;
-      this.stopTimer = setTimeout(() => { if (!this.on) this.el.pause(); }, seconds * 1000 + 100);
+      this.stopTimer = setTimeout(() => { if (!this.on) this.stopAll(); }, seconds * 1000 + 100);
     }
+  }
+  stopAll() {
+    this.gen++;
+    for (const src of this.live) { try { src.stop(); } catch { /* already stopped */ } }
+    this.live.clear();
+    this.cur = null; this.loading = false;
+  }
+
+  // called every frame: fetch the next piece when the current one has < 6 s left
+  tick() {
+    if (!this.on || this.loading || performance.now() < this.retryAt) return;
+    if (this.cur && this.cur.start + CHUNK - this.ctx.currentTime > 6) return;
+    this.loadNext();
+  }
+  async loadNext() {
+    this.loading = true;
+    const gen = this.gen, ti = this.ti, ci = this.ci, url = this.url(ti, ci);
+    let buf;
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(r.status);
+      buf = await this.ctx.decodeAudioData(await r.arrayBuffer());
+    } catch {
+      if (gen === this.gen) { this.loading = false; this.retryAt = performance.now() + 4000; } // offline? try again soon
+      return;
+    }
+    if (gen !== this.gen) return;
+    this.loading = false;
+    if (!this.on) return;
+    this.ci++;
+    if (this.ci >= this.tracks[ti].chunks) { this.ci = 0; this.ti = (ti + 1) % this.tracks.length; }
+    this.schedule(buf, ti, ci, url);
+  }
+  schedule(buf, ti, ci, url) {
+    const ctx = this.ctx, now = ctx.currentTime, prev = this.cur;
+    let start, xfAt, xf;
+    if (prev && prev.ti === ti && prev.ci === ci - 1) {
+      // the next piece of the same song: line it up exactly, then a tiny crossfade
+      start = prev.start + alignOffset(prev.buf, buf) / buf.sampleRate;
+      xfAt = start + 0.3; xf = 0.05;
+    } else if (prev) {
+      // a new song (or the song starting over): crossfade from the end of the last piece
+      start = prev.start + prev.buf.duration - 0.6; xfAt = start; xf = 0.5;
+    } else { start = now + 0.05; xfAt = start; xf = 0.01; }
+    // arrived late (slow connection)? start part-way in, so the song stays in time
+    let offset = 0;
+    if (start < now + 0.03) { offset = now + 0.03 - start; start = now + 0.03; xfAt = Math.max(xfAt, start); }
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = prev ? 0 : 1;
+    if (prev) {
+      g.gain.setValueAtTime(0, xfAt); g.gain.linearRampToValueAtTime(1, xfAt + xf);
+      prev.g.gain.setValueAtTime(1, xfAt); prev.g.gain.linearRampToValueAtTime(0, xfAt + xf);
+      try { prev.src.stop(xfAt + xf + 0.05); } catch { /* ignore */ }
+    }
+    src.connect(g).connect(this.gain);
+    src.start(start, offset);
+    this.live.add(src);
+    src.onended = () => this.live.delete(src);
+    this.cur = { src, g, buf, start: start - offset, ti, ci, url };
   }
 }
 
@@ -66,16 +147,16 @@ export class Sound {
     this.callTimer = 6;
     this.bubbleTimer = 0;
     this.sloshFlip = false;
+    // iPhone / iPad (Safari): mark the game's sound as "ambient" so it mixes with music from other
+    // apps instead of stopping it
+    try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* unsupported */ }
     const unlock = () => this.unlock();
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, unlock, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => {
       if (!this.ctx) return;
-      if (document.hidden) { this.ctx.suspend(); for (const d of this.decks()) d.el.pause(); }
-      else { this.ctx.resume(); for (const d of this.decks()) if (d.on) d.play(); }
+      if (document.hidden) this.ctx.suspend(); else this.ctx.resume();
     });
   }
-
-  decks() { return this.menuDeck ? [this.menuDeck, this.gameDeck] : []; }
 
   // first user gesture: build the audio graph and start the music
   unlock() {
@@ -108,7 +189,6 @@ export class Sound {
     this.menuDeck = new Deck(this, MUSIC.menu);
     this.gameDeck = new Deck(this, MUSIC.game);
     this.applyVolume();
-    this.applyMusic(0.3);
   }
 
   // looping ocean beds: waves above water, a deep hum below, and a rush that grows with speed
@@ -145,13 +225,14 @@ export class Sound {
     const now = this.ctx.currentTime;
     this.musicVol.gain.setTargetAtTime(level(this.settings.musicVol) * 0.8, now, 0.05);
     this.sfxVol.gain.setTargetAtTime(level(this.settings.sfxVol), now, 0.05);
+    this.applyMusic(0.3); // music at 0 is switched off completely (nothing downloads or plays)
   }
 
   applyMusic(seconds = 1.5) {
     if (!this.ctx) return;
-    const game = this.music === 'game';
-    this.menuDeck.fade(game ? 0 : 1, seconds);
-    this.gameDeck.fade(game ? (this.paused ? 0.45 : 1) : 0, seconds);
+    const game = this.music === 'game', on = this.settings.musicVol > 0;
+    this.menuDeck.fade(on && !game ? 1 : 0, seconds);
+    this.gameDeck.fade(on && game ? (this.paused ? 0.45 : 1) : 0, seconds);
   }
 
   // ---------- called by the game ----------
@@ -181,6 +262,7 @@ export class Sound {
   update(dt, d, cameraUnder, playing) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const c = this.ctx, now = c.currentTime, N = this.N;
+    this.menuDeck.tick(); this.gameDeck.tick();
     this.under += ((cameraUnder ? 1 : 0) - this.under) * Math.min(1, dt * 6);
     const u = this.under, quiet = this.paused ? 0.5 : 1;
 

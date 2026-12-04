@@ -54,8 +54,8 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   // sound: nothing starts before the player interacts (browser rule); the first click starts the title music
   check(!(await dd(page, () => !!window.__dd.sound.ctx)), 'no audio before the first click');
   await page.mouse.click(10, 300);
-  await page.waitForFunction(() => window.__dd.sound.ctx?.state === 'running' && window.__dd.sound.menuDeck.el.currentTime > 0.3, null, { timeout: 8000 }).catch(() => {});
-  check(await dd(page, () => window.__dd.sound.menuDeck.el.currentTime > 0.3 && /menu-/.test(window.__dd.sound.menuDeck.el.src)), 'title music plays after the first click');
+  await page.waitForFunction(() => window.__dd.sound.ctx?.state === 'running' && window.__dd.sound.menuDeck.playing, null, { timeout: 8000 }).catch(() => {});
+  check(await dd(page, () => window.__dd.sound.menuDeck.playing && /menu-/.test(window.__dd.sound.menuDeck.cur.url)), 'title music plays after the first click');
   await page.click('#musicDown'); await page.click('#sfxUp');
   check(await dd(page, () => { const s = JSON.parse(localStorage.getItem('dolphin-days-settings-v1')); return s.musicVol === 5 && s.sfxVol === 9; }), 'music and sound volume can be changed and are saved');
   await page.click('#musicUp'); await page.click('#sfxDown');
@@ -79,7 +79,7 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await page.click('#playBtn');
   await wait(2000);
   check(await dd(page, () => window.__dd.state) === 'playing', 'Play starts the game');
-  check(await dd(page, () => { const s = window.__dd.sound; return !s.gameDeck.el.paused && /game-/.test(s.gameDeck.el.src) && s.gameDeck.gain.gain.value > 0.5 && s.menuDeck.gain.gain.value < 0.5; }),
+  check(await dd(page, () => { const s = window.__dd.sound; return s.gameDeck.playing && /game-/.test(s.gameDeck.cur.url) && s.gameDeck.gain.gain.value > 0.5 && s.menuDeck.gain.gain.value < 0.5; }),
     'game music fades in and the title music fades out');
   await shot('02-swim-underwater');
 

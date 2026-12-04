@@ -80,12 +80,13 @@ Its version becomes the game version shown at the bottom of the menu.
 
 ## Sound and music
 
-- **Music:** real, royalty-free tracks by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The licence only requires a credit, which is shown in the game's **Credits** page and in `assets/music/CREDITS.txt`. The tracks are re-encoded to 96 kbps MP3 (about 12 MB in total) and stream as they play, so they don't slow down loading.
+- **Music:** real, royalty-free tracks by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The licence only requires a credit, which is shown in the game's **Credits** page and in `assets/music/CREDITS.txt`.
+- **Plays alongside your own music:** on phones the game doesn't stop Spotify or other apps. Music plays through Web Audio (an `<audio>` element would take over the phone's audio), and on iPhone the page asks for the "ambient" audio session. To fit in memory, each song is cut into 20-second pieces (1 s overlap) that load just before they're needed and are lined up to the exact sample. About 12 MB in total.
   - Title screen: "Island Meet and Greet"
   - In game (shuffled): "Moonlight Beach", "Tiki Bar Mixer", "Rainbows"
 - **Sound effects** are generated in code (`js/audio/synth.js`), so there are no sound files to download.
 - Browsers only allow sound after the player clicks, taps or presses a key, so audio starts on the first interaction.
-- To change the music, put new MP3s in `assets/music/`, then update the lists at the top of `js/audio/sound.js` and the credits.
+- To change the music, cut the new song into 20-second pieces with 1 s of overlap (`00.mp3`, `01.mp3`, ...) in a folder under `assets/music/`, then update the lists at the top of `js/audio/sound.js` and the credits.
 
 ## Project layout
 
@@ -121,7 +122,8 @@ js/
     water.js         ocean surface shader (depth colours, foam, glints, view from below)
     sky.js           gradient sky dome + low-poly clouds
     island.js        palms, bushes, rocks, beach hut, jetty
-    reef.js          corals, sponges, sea fans, anemones, seaweed, starfish, fish schools
+    reef.js          corals, sponges, tube corals, urchins, clams, kelp forests, seagrass meadows, fish schools
+    sealife.js       turtles, manta rays, stingrays, jellyfish, beach crabs, seagulls (GPU-animated)
     atmosphere.js    above/below-water switch: fog, light shafts, floating particles
     world.js         puts the environment together
   audio/sound.js     music (streamed, crossfaded, muffled underwater), ocean ambience, when sounds play
@@ -176,6 +178,6 @@ Every number that affects how the dolphin moves is in `js/config.js`, with comme
 ## Next steps (ideas)
 
 - Collectibles (rings, shells) and a simple goal loop
-- Sea life to interact with: turtles, rays, other dolphins
+- Sea life to interact with (swim with turtles, a pod of wild dolphins)
 - More settings: touch control size and graphics quality
 - Package for Google Play with [Capacitor](https://capacitorjs.com/docs/android): wrap the web app as an Android app, add an icon and splash screen, and lock to landscape

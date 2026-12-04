@@ -65,6 +65,28 @@ function bush(r) {
   return parts;
 }
 
+// a flowering shrub: leafy clumps dotted with bright tropical blossoms
+function flowerBush(r) {
+  const parts = bush(r), col = pick(r, ['#ff4d6d', '#ff8fab', '#ffd166', '#f15bb5', '#ff7b00', '#ffffff']);
+  for (let i = 0; i < 9; i++) {
+    const a = r() * TAU, d = range(r, 0.2, 1.1), y = range(r, 0.6, 1.3);
+    parts.push(part(new THREE.IcosahedronGeometry(range(r, 0.1, 0.16), 0), col, mat([Math.cos(a) * d, y, Math.sin(a) * d], [r(), r(), r()], [1, 0.6, 1])));
+  }
+  return parts;
+}
+// a tuft of grass blades
+function grass(r) {
+  const pos = [], n = 6 + Math.floor(r() * 6);
+  for (let i = 0; i < n; i++) {
+    const x = range(r, -0.4, 0.4), z = range(r, -0.4, 0.4), h = range(r, 0.3, 0.8), a = r() * TAU, lean = range(r, -0.2, 0.2);
+    const dx = Math.cos(a) * 0.05, dz = Math.sin(a) * 0.05;
+    pos.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + lean, h, z + lean);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return [part(g, (cx, cy, cz, f) => ['#5cbf3f', '#7ad14f', '#4aa83a', '#93d95b'][f % 4])];
+}
+
 function hut() {
   const p = [];
   for (const [x, z] of [[-1.4, -1.1], [1.4, -1.1], [-1.4, 1.1], [1.4, 1.1]]) {
@@ -115,6 +137,17 @@ export function createIsland() {
     const a = r() * TAU, d = range(r, 0, 40), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (islandT(x, z) > 0.86 || groundH(x, z) < 1.6) continue;
     place(veg, bush(r), x, z, r() * TAU, range(r, 0.7, 1.3), -0.2);
+  }
+  // flowering shrubs and grass tufts
+  for (let i = 0; i < 70; i++) {
+    const a = r() * TAU, d = range(r, 0, 42), x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (islandT(x, z) > 0.84 || groundH(x, z) < 1.7) continue;
+    place(veg, flowerBush(r), x, z, r() * TAU, range(r, 0.6, 1), -0.15);
+  }
+  for (let i = 0; i < 420; i++) {
+    const a = r() * TAU, d = range(r, 0, 44), x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (islandT(x, z) > 0.88 || groundH(x, z) < 1.5) continue;
+    place(veg, grass(r), x, z, r() * TAU, range(r, 0.8, 1.4), -0.05);
   }
   for (let i = 0; i < 30; i++) {
     const a = r() * TAU, d = range(r, 10, 60), x = Math.cos(a) * d, z = Math.sin(a) * d;

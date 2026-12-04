@@ -25,8 +25,9 @@ float causticPattern(vec2 p, float t) {
 }`;
 
 // Options: underwater (caustics/tint), sway (amplitude, needs aSway attribute), side, emissive,
-// uniforms + vertexPatch: extra GLSL run on `transformed` (object space) after begin_vertex.
-export function makeMaterial({ underwater = true, sway = 0, swaySpeed = 1.4, side = THREE.FrontSide, emissive, uniforms = null, vertexPatch = '', key = '' } = {}) {
+// uniforms + vertexPatch: extra GLSL run on `transformed` (object space) after begin_vertex,
+// attributes: names of extra float attributes the patch reads (e.g. a per-instance animation phase).
+export function makeMaterial({ underwater = true, sway = 0, swaySpeed = 1.4, side = THREE.FrontSide, emissive, uniforms = null, vertexPatch = '', attributes = [], key = '' } = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side });
   if (emissive) m.emissive = new THREE.Color(emissive);
   m.onBeforeCompile = (shader) => {
@@ -36,6 +37,7 @@ export function makeMaterial({ underwater = true, sway = 0, swaySpeed = 1.4, sid
 uniform float uTime;
 varying vec3 vWPos;
 ${sway ? 'attribute float aSway;' : ''}
+${attributes.map((a) => `attribute float ${a};`).join('\n')}
 ${uniforms ? Object.keys(uniforms).map((k) => `uniform float ${k};`).join('\n') : ''}`);
     if (vertexPatch) vs = vs.replace('#include <begin_vertex>', `#include <begin_vertex>
 ${vertexPatch}`);
