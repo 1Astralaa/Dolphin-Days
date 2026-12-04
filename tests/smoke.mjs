@@ -239,6 +239,15 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await page.waitForTimeout(300);
   check(await dd(page, () => window.__dd.state) === 'paused', 'menu button pauses');
   await page.screenshot({ path: `${out}/11-mobile-pause.png` });
+  await page.tap('#mainMenuBtn');
+  await page.waitForTimeout(300);
+  check(await dd(page, () => window.__dd.state) === 'title' && await page.isVisible('#playBtn') && !(await page.isVisible('#jumpBtn')),
+    'Main menu button returns to the title screen');
+  await page.tap('#playBtn');
+  await page.waitForTimeout(300);
+  check(await dd(page, () => window.__dd.state) === 'playing' && await page.isVisible('#jumpBtn'), 'Play works again after returning to the main menu');
+  await page.tap('#menuBtn');
+  await page.waitForTimeout(300);
   await page.tap('[data-scheme="kbm"]');
   await page.tap('#resumeBtn');
   await page.waitForTimeout(300);

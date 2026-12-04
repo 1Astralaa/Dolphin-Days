@@ -3,6 +3,18 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.4.0',
+    date: '2026-12-04',
+    title: 'Smoother steering',
+    changes: [
+      'New camera that swings smoothly around the dolphin instead of cutting across it on sharp turns',
+      'Mouse steering is more responsive, and the dolphin glides into turns without wobbling',
+      'Quicker, easier starting and stopping with W and S',
+      'Controller and touch: the camera now settles in behind you more gently',
+      'New "Main menu" button in the pause menu',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-03',
     title: 'Mouse steering',

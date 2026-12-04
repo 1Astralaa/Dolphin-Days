@@ -1,17 +1,23 @@
-// Smooth third-person chase camera. Follows behind the dolphin with springy lag, tilts with
-// dives, lags vertically during jumps (so they feel big), widens FOV with speed, never clips
-// into the sea floor/island and avoids sitting exactly on the water line.
+// Third-person orbit camera. Instead of smoothing its position (which makes it cut across the
+// dolphin on fast turns), it smooths ANGLES around a softly-following pivot, so it always swings
+// round the dolphin at a steady distance.
+//  - mouse aim: the camera heading follows the mouse almost instantly (mouse-look), the dolphin
+//    turns to catch up.
+//  - stick / touch: the camera eases in behind the dolphin's heading.
+// It also lags vertically during jumps (so they feel big), widens FOV with speed, never clips into
+// the sea floor / island and never sits exactly on the water line.
 import * as THREE from '../../lib/three.module.min.js';
 import { CAMERA as C } from '../config.js';
-import { damp, clamp } from './utils.js';
+import { damp, dampAngle, clamp } from './utils.js';
 import { groundH, waveH } from '../world/heights.js';
 
 export class FollowCamera {
   constructor(camera) {
     this.camera = camera;
+    this.pivot = new THREE.Vector3();
     this.pos = new THREE.Vector3();
     this.look = new THREE.Vector3();
-    this.want = new THREE.Vector3();
+    this.yaw = 0; this.pitch = 0; this.dist = C.distance; this.y = 0;
     this.shake = 0;
     this.fov = C.fov;
     this.first = true;
@@ -20,52 +26,50 @@ export class FollowCamera {
 
   addShake(amount) { this.shake = Math.min(1, this.shake + amount); }
 
-  // view: optional { yaw, pitch } (mouse aim). The camera then looks where the mouse points,
-  // instantly, while the dolphin turns to catch up.
+  // view: optional { yaw, pitch } (mouse aim)
   update(dt, d, t, view = null) {
     const inAir = d.mode === 'air';
-    const yaw = view ? view.yaw : d.yaw;
-    // look direction: heading plus part of the dive angle
-    const cp = view ? view.pitch * 0.55 : inAir ? 0 : d.pitch * 0.5;
-    const dirX = Math.sin(yaw) * Math.cos(cp), dirY = Math.sin(cp), dirZ = Math.cos(yaw) * Math.cos(cp);
-    const resp = view ? C.aimResponse : C.posResponse;
-    const dist = C.distance + Math.max(0, d.speed) * C.distanceSpeed;
+    const targetYaw = view ? view.yaw : d.yaw;
+    const targetPitch = view ? view.pitch * C.aimPitchFollow : inAir ? 0 : d.pitch * 0.5;
+    const targetDist = C.distance + Math.max(0, d.speed) * C.distanceSpeed;
 
-    const want = this.want.set(d.pos.x - dirX * dist, d.pos.y - dirY * dist + C.height, d.pos.z - dirZ * dist);
+    if (this.first) {
+      this.yaw = targetYaw; this.pitch = targetPitch; this.dist = targetDist;
+      this.pivot.set(d.pos.x, d.pos.y, d.pos.z);
+    }
+    // angles: fast with the mouse, gentle "settle in behind" with a stick
+    this.yaw = dampAngle(this.yaw, targetYaw, view ? C.aimYawResponse : C.yawResponse, dt);
+    this.pitch = damp(this.pitch, targetPitch, view ? C.aimYawResponse : C.pitchResponse, dt);
+    this.dist = damp(this.dist, targetDist, 2.5, dt);
+    // pivot: follows the dolphin softly (absorbs bobbing; extra vertical lag in the air)
+    this.pivot.x = damp(this.pivot.x, d.pos.x, C.pivotResponse, dt);
+    this.pivot.z = damp(this.pivot.z, d.pos.z, C.pivotResponse, dt);
+    this.pivot.y = damp(this.pivot.y, d.pos.y, inAir ? C.airYResponse : C.pivotResponse, dt);
 
-    // keep the camera clearly above or below the water surface (never straddling it)
-    const s = waveH(want.x, want.z, t);
-    // shallow: watch from above, looking down through the clear water; deeper: follow underwater
+    const cp = Math.cos(this.pitch);
+    const dx = Math.sin(this.yaw) * cp, dy = Math.sin(this.pitch), dz = Math.cos(this.yaw) * cp;
+    const p = this.pos.set(this.pivot.x - dx * this.dist, this.pivot.y - dy * this.dist + C.height, this.pivot.z - dz * this.dist);
+
+    // stay clearly above or below the water (never straddling it):
+    // shallow -> watch from above through the clear water; deeper -> follow underwater
+    const s = waveH(p.x, p.z, t);
     const dolphinBelow = !inAir && d.depth > (this.below ? C.height + 0.3 : C.height + 0.8);
     this.below = dolphinBelow;
-    if (dolphinBelow) want.y = Math.min(want.y, s - 0.6);
-    else want.y = Math.max(want.y, s + 0.8);
+    let wantY = dolphinBelow ? Math.min(p.y, s - 0.6) : Math.max(p.y, s + 0.8);
+    wantY = Math.max(wantY, groundH(p.x, p.z) + 0.8);
+    // the surface/floor limits can jump; ease into them so the view never snaps
+    this.y = this.first ? wantY : damp(this.y, wantY, 9, dt);
+    p.y = Math.max(this.y, groundH(p.x, p.z) + 0.5);
+    const sc = waveH(p.x, p.z, t);
+    if (Math.abs(p.y - sc) < 0.15) p.y = sc + (dolphinBelow ? -0.15 : 0.15);
+    this.first = false;
 
-    if (this.first) { this.pos.copy(want); this.look.set(d.pos.x, d.pos.y, d.pos.z); this.first = false; }
-
-    this.pos.x = damp(this.pos.x, want.x, resp, dt);
-    this.pos.z = damp(this.pos.z, want.z, resp, dt);
-    this.pos.y = damp(this.pos.y, want.y, inAir ? C.airYResponse : resp, dt);
-
-    // collisions with the ground
-    const g = groundH(this.pos.x, this.pos.z) + 0.8;
-    if (this.pos.y < g) this.pos.y = g;
-    // never exactly on the surface line (looks broken): nudge to the dolphin's side
-    const sc = waveH(this.pos.x, this.pos.z, t);
-    if (Math.abs(this.pos.y - sc) < 0.15) this.pos.y = sc + (dolphinBelow ? -0.15 : 0.15);
-
-    // look a bit ahead of the dolphin
-    const f = view
-      ? { x: Math.sin(view.yaw) * Math.cos(view.pitch), y: Math.sin(view.pitch), z: Math.cos(view.yaw) * Math.cos(view.pitch) }
-      : d.forward();
-    const ahead = inAir ? 1 : 2.5;
-    const lr = view ? C.aimResponse * 2 : C.lookResponse;
-    this.look.x = damp(this.look.x, d.pos.x + f.x * ahead, lr, dt);
-    this.look.y = damp(this.look.y, d.pos.y + f.y * ahead + 0.45, lr, dt);
-    this.look.z = damp(this.look.z, d.pos.z + f.z * ahead, lr, dt);
+    // look just ahead of the dolphin along the view direction
+    const ahead = inAir ? 1 : 2.2;
+    this.look.set(this.pivot.x + dx * ahead, this.pivot.y + dy * ahead + 0.45, this.pivot.z + dz * ahead);
 
     const cam = this.camera;
-    cam.position.copy(this.pos);
+    cam.position.copy(p);
     if (this.shake > 0) {
       const k = this.shake * 0.25;
       cam.position.x += (Math.random() - 0.5) * k; cam.position.y += (Math.random() - 0.5) * k;

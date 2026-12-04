@@ -65,7 +65,9 @@ export class DolphinController {
     else if (throttle > 0) target = C.cruiseSpeed * throttle;
     else if (throttle < 0) target = C.backSpeed * throttle;   // swim backwards
     else target = C.idleSpeed;                               // gentle drift when not moving
-    const rate = target > this.speed ? (this.boosting ? C.boostAccel : C.accel) : C.drag;
+    const rate = aiming && !this.boosting
+      ? (target > this.speed ? C.moveAccel : C.moveDrag)      // W / S: quick, easy starts and stops
+      : target > this.speed ? (this.boosting ? C.boostAccel : C.accel) : C.drag;
     this.speed = damp(this.speed, target, rate, dt);
     if (leaping) this.speed = Math.max(this.speed, lerp(C.cruiseSpeed, C.leapSpeed, 0.75));
 
@@ -76,15 +78,16 @@ export class DolphinController {
       // turn towards where the mouse points, as fast as the dolphin can
       const err = wrapAngle(input.aim.yaw - this.yaw);
       const maxRate = lerp(C.aimTurnRate, C.turnRateFast * 1.4, fast);
-      targetYawRate = clamp(err * 7, -maxRate, maxRate);
+      targetYawRate = clamp(err * C.aimTurnGain, -maxRate, maxRate);
       pitchTarget = clamp(input.aim.pitch, -C.pitchMax, C.pitchMax);
-      lean = clamp(-targetYawRate / C.turnRate, -1, 1) + input.x * 0.6;
+      // bank from the dolphin's actual (smoothed) turning, so small mouse wiggles don't wobble it
+      lean = clamp(-this.yawRate / C.aimTurnRate, -1, 1) * 0.9 + input.x * 0.5;
     } else {
       targetYawRate = -input.x * lerp(C.turnRate, C.turnRateFast, fast);
       pitchTarget = input.y * C.pitchMax;
       lean = input.x;
     }
-    this.yawRate = damp(this.yawRate, targetYawRate, aiming ? 12 : 8, dt);
+    this.yawRate = damp(this.yawRate, targetYawRate, aiming ? 10 : 8, dt);
     this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
 
     if (leaping) pitchTarget = Math.max(pitchTarget, C.leapPitch);

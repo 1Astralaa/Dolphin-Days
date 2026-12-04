@@ -93,8 +93,18 @@ function pause() {
 }
 function resume() { if (state === 'paused') enterPlay(); }
 function restart() { ctrl.reset(); follow.first = true; input.resetAim(); enterPlay(); }
+// back to the title screen (the dolphin starts fresh next time you press Play)
+function toMainMenu() {
+  if (state !== 'paused') return;
+  state = 'title';
+  ctrl.reset(); follow.first = true; input.resetAim();
+  input.kbm.unlock();
+  $('hud').classList.add('hidden');
+  body.classList.remove('playing', 'paused');
+  menu.show('title');
+}
 
-const menu = new Menu($('menu'), { input, settings, onPlay: start, onResume: resume, onRestart: restart });
+const menu = new Menu($('menu'), { input, settings, onPlay: start, onResume: resume, onRestart: restart, onMainMenu: toMainMenu });
 $('version').textContent = `v${GAME_VERSION}` + (VERSION === 'dev' ? ' (dev)' : ` · build ${VERSION}`);
 $('menuBtn').addEventListener('click', pause);
 input.kbm.onLockChange = (locked) => {

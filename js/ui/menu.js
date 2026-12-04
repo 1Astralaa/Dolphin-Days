@@ -27,11 +27,11 @@ const HELP = {
 };
 
 export class Menu {
-  constructor(root, { input, settings, onPlay, onResume, onRestart }) {
+  constructor(root, { input, settings, onPlay, onResume, onRestart, onMainMenu }) {
     this.root = root;
     this.input = input;
     this.settings = settings;
-    this.cb = { onPlay, onResume, onRestart };
+    this.cb = { onPlay, onResume, onRestart, onMainMenu };
     this.mode = 'title';
     this.q = (s) => root.querySelector(s);
     this.schemeBtns = [...root.querySelectorAll('[data-scheme]')];
@@ -45,6 +45,7 @@ export class Menu {
     this.q('#playBtn').addEventListener('click', () => this.cb.onPlay());
     this.q('#resumeBtn').addEventListener('click', () => this.cb.onResume());
     this.q('#restartBtn').addEventListener('click', () => this.cb.onRestart());
+    this.q('#mainMenuBtn').addEventListener('click', () => this.cb.onMainMenu());
     this.invertBtn.addEventListener('click', () => { settings.invertY = !settings.invertY; this.save(); this.render(); });
     this.q('#sensDown').addEventListener('click', () => this.changeSens(-0.25));
     this.q('#sensUp').addEventListener('click', () => this.changeSens(0.25));

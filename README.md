@@ -32,7 +32,7 @@ Then open http://localhost:8000. To try it on a phone, open `http://<your-comput
 
 ## Controls
 
-Pick a control scheme on the title screen. You can change it at any time in the pause menu, and the choice is remembered.
+Pick a control scheme on the title screen. You can change it at any time in the pause menu, and the choice is remembered. The pause menu also has **Resume**, **Restart** and **Main menu** (back to the title screen).
 
 **Mouse & Keyboard** works like a third-person game: the mouse steers, the keys move.
 
@@ -89,7 +89,7 @@ js/
     utils.js         math, seeded random, noise (no three.js, so it runs in Node)
     geometry.js      procedural modelling: build parts, colour faces, merge into one mesh
     settings.js      saved player settings (control scheme, invert, mouse sensitivity)
-    followCamera.js  smooth third-person chase camera
+    followCamera.js  third-person orbit camera (smooths angles, not position)
   input/
     input.js         picks the active scheme; every scheme outputs {x, y, boost, jump}
     keyboardMouse.js mouse aims (pointer lock), W A S D move
@@ -150,6 +150,8 @@ Every number that affects how the dolphin moves is in `js/config.js`, with comme
 - `turnRate`: how sharply it turns
 - `leapSpeed`, `leapPitch` and `gravity`: how high and long jumps are
 - `CAMERA.distance` and `CAMERA.height`: how the camera follows
+- `CAMERA.aimYawResponse` (mouse) and `CAMERA.yawResponse` (stick and touch): how fast the camera swings round
+- `DOLPHIN.aimTurnGain` and `DOLPHIN.moveAccel`: how eagerly the dolphin turns to the mouse and speeds up with W
 
 ## Next steps (ideas)
 

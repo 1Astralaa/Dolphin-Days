@@ -29,7 +29,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #menu h2 { margin: 6px 0 0; font-size: 22px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.9; }
 .tag { margin: 6px 0 0; font-size: 17px; opacity: 0.95; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
 
-.actions { display: flex; gap: 12px; justify-content: center; margin: 18px 0 16px; }
+.actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 18px 0 16px; }
 #menu button { border-radius: 14px; border: 2px solid rgba(255, 255, 255, 0.25); background: rgba(5, 40, 60, 0.55); padding: 10px 18px; font-weight: 800; }
 #menu button.primary {
   background: linear-gradient(#ffd36e, #ff9f43); color: #4a2400; border: 0; border-radius: 999px;
