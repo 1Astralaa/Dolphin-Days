@@ -3,6 +3,15 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.7.1',
+    date: '2026-12-04',
+    title: 'Touch spins',
+    changes: [
+      'Touch screen: spinning in the air is now as fast as on a controller, even with your thumb pushed diagonally',
+      'iPhone: the home screen icon now updates properly',
+    ],
+  },
+  {
     version: '0.7.0',
     date: '2026-12-04',
     title: 'A livelier ocean',

@@ -21,7 +21,7 @@ The workflow is in `.github/workflows/pages.yml`. It copies the game files and s
 
 ### Add it to your home screen
 
-On a phone, open the game in the browser and choose **Add to Home Screen** (iPhone: Share menu in Safari; Android: Chrome's ⋮ menu, which may say **Install app**). It gets the Dolphin Days icon and opens full screen in landscape. The icon is drawn in `assets/icons/icon.svg`; the PNG sizes and `manifest.webmanifest` (the file that describes the app to phones) are made from it.
+On a phone, open the game in the browser and choose **Add to Home Screen** (iPhone: Share menu in Safari; Android: Chrome's ⋮ menu, which may say **Install app**). It gets the Dolphin Days icon and opens full screen in landscape. (Published builds put a version number on the icon addresses, because iPhones otherwise keep showing an old cached icon.) The icon is drawn in `assets/icons/icon.svg`; the PNG sizes and `manifest.webmanifest` (the file that describes the app to phones) are made from it.
 
 ## Run it locally
 

@@ -250,3 +250,23 @@ test('jumping onto the island puts the dolphin straight back in the sea (never s
   }
   assert.ok(respawns > 10, `expected some landings on the island (${respawns})`);
 });
+
+test('touch: a diagonal thumb spins as well as a controller stick pushed sideways', () => {
+  const spins = (inputFn) => {
+    const c = new DolphinController();
+    c.speed = DOLPHIN.cruiseSpeed; c.pos.y = -1;
+    let pressed = false, total = 0;
+    run(c, 4, () => {
+      const j = !pressed; pressed = true;
+      return { y: 0, boost: true, jump: j, ...(c.mode === 'air' ? inputFn() : { x: 0 }) };
+    }, 0, (cc) => { if (cc.mode === 'air') total = Math.abs(cc.air.spin); });
+    return total;
+  };
+  // the touch stick at 45°: raw x 0.71, after the steering curve 0.54
+  const pad = spins(() => ({ x: 1 }));
+  const touchOld = spins(() => ({ x: 0.54 }));
+  const touch = spins(() => ({ x: 0.54, spin: Math.min(1, 0.71 * 1.6) }));
+  assert.ok(touch >= pad * 0.98, `touch spin ${touch.toFixed(1)} vs controller ${pad.toFixed(1)} rad`);
+  assert.ok(touch > touchOld * 1.4, `better than before (${touchOld.toFixed(1)} -> ${touch.toFixed(1)} rad)`);
+  console.log(`  spin in one jump: controller ${(pad / 6.283).toFixed(2)} turns, touch before ${(touchOld / 6.283).toFixed(2)}, touch now ${(touch / 6.283).toFixed(2)}`);
+});

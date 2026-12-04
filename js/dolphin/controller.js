@@ -2,6 +2,7 @@
 // airborne arcs with spins, and re-entry. Pure logic with no rendering, so it can be tested in Node.
 //
 // Input: { x: -1..1 (right +), y: -1..1 (up +), boost: bool, jump: bool (pressed this frame) }
+// Optional (touch): { spin: -1..1 } replaces x for spinning in the air.
 // Optional (mouse & keyboard): { throttle: -1..1 } W/S forward / back (no key = drift; without it
 // the dolphin always cruises), { strafe: -1..1 } A/D swim sideways (and spin in the air).
 // Frame: yaw 0 faces +Z; forward = (sin yaw cos pitch, sin pitch, cos yaw cos pitch).
@@ -179,7 +180,8 @@ export class DolphinController {
 
   // ---------------- airborne ----------------
   fly(dt, input, t) {
-    const sx = clamp(input.x + (input.strafe || 0), -1, 1); // mouse / stick or A / D
+    // spin / air steering: mouse or stick, or A / D; touch sends a dedicated, stronger `spin`
+    const sx = clamp((input.spin ?? input.x) + (input.strafe || 0), -1, 1);
     const v = this.vel;
     v.y -= C.gravity * dt;
     // a little steering in the air: rotate the horizontal velocity

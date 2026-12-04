@@ -252,6 +252,7 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
     return { ...window.__dd.input.out };
   });
   check(drag.x > 0.3 && drag.y > 0.3, `touch joystick steers (x=${drag.x.toFixed(2)}, y=${drag.y.toFixed(2)})`);
+  check(drag.spin > 0.9, `a diagonal thumb still gives a full-speed spin in the air (spin=${drag.spin?.toFixed(2)})`);
   await page.screenshot({ path: `${out}/10-mobile-joystick.png` });
   await dd(page, () => document.getElementById('touch').dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', bubbles: true })));
   const speed = await dd(page, async () => {

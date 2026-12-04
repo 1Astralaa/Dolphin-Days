@@ -79,6 +79,10 @@ export class TouchInput {
     };
     out.x = clamp(shape(this.stick.x), -1, 1);
     out.y = clamp(shape(this.stick.y), -1, 1);
+    // spinning in the air: use the sideways push directly (no curve, extra gain), so a thumb that
+    // is also pushed up or down still gives a full-speed spin
+    const sx = Math.abs(this.stick.x) < DEADZONE ? 0 : this.stick.x;
+    out.spin = clamp(sx * 1.6, -1, 1);
     out.boost = this.boost;
     out.jump = this.jumpQueued;
     this.jumpQueued = false;

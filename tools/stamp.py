@@ -34,8 +34,13 @@ html = root / 'index.html'
 s = html.read_text()
 s = re.sub(r'src="js/main\.js(\?v=\w+)?"', f'src="js/main.js?v={ver}"', s)
 s = re.sub(r'href="css/style\.css(\?v=\w+)?"', f'href="css/style.css?v={ver}"', s)
+# icons and the manifest too: iPhones cache home screen icons hard, a new URL forces a fresh copy
+s = re.sub(r'(href="(?:assets/icons/[^"?]+|manifest\.webmanifest))(\?v=\w+)?"', lambda m: f'{m.group(1)}?v={ver}"', s)
 s = re.sub(r'<meta name="dd-build" content="[^"]*">', f'<meta name="dd-build" content="{ver}">', s)
 html.write_text(s)
+man = root / 'manifest.webmanifest'
+if man.exists():
+    man.write_text(re.sub(r'("src": "assets/icons/[^"?]+)(\?v=\w+)?"', lambda m: f'{m.group(1)}?v={ver}"', man.read_text()))
 # the page asks for this (uncached) on load to spot that a newer build is live
 (root / 'version.json').write_text(f'{{"build": "{ver}"}}\n')
 print(f'stamped version {ver} ({count} imports)')

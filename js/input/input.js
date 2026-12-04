@@ -13,7 +13,7 @@ export class Input {
     this.gamepad = new GamepadInput();
     this.touch = new TouchInput(touchUi);
     this.devices = { kbm: this.kbm, gamepad: this.gamepad, touch: this.touch };
-    this.out = { x: 0, y: 0, boost: false, jump: false, throttle: undefined, strafe: 0 };
+    this.out = { x: 0, y: 0, boost: false, jump: false, throttle: undefined, strafe: 0, spin: undefined };
     this.scheme = null;
     this.setScheme(settings.scheme);
     // stop long-press menus on mobile and the right-click menu (right click = jump)
@@ -34,7 +34,7 @@ export class Input {
 
   update(dt) {
     const o = this.out;
-    o.throttle = undefined; o.strafe = 0;
+    o.throttle = undefined; o.strafe = 0; o.spin = undefined;
     this.active.read(dt, o);
     if (this.settings.invertY) o.y = -o.y;
     return o;
