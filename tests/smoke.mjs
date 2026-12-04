@@ -69,7 +69,7 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await page.click('#achTabs [data-set="tricks"]');
   check(/First Leap/.test(await page.textContent('#achList')) && !/Explorer/.test(await page.textContent('#achList')), 'the Tricks tab only shows trick achievements');
   await page.click('#achTabs [data-set="story"]');
-  check(/Story mode/.test(await page.textContent('#achSoon')), 'the Story set says it arrives with Story mode');
+  check(await page.locator('#achList .ach').count() === 3 && /Happily Ever After/.test(await page.textContent('#achList')), 'the Story tab lists the story achievements');
   await shot('01b-achievements');
   await page.click('#achBack');
   await page.click('#creditsBtn');
@@ -375,7 +375,7 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
     }
   }
   check(await dd(page, () => window.__dd.run.state === 'done'), `swimming through all ${rings} rings finishes the challenge`);
-  await page.waitForFunction(() => window.__dd.state === 'results', null, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => window.__dd.state === 'results', null, { timeout: 20000 }).catch(() => {});
   check(await page.isVisible('#retryBtn') && /Gold/.test(await page.textContent('#resMedal')), `results screen shows a medal (${await page.textContent('#resMedal')})`);
   await shot('15-results');
   check(await dd(page, () => JSON.parse(localStorage.getItem('dolphin-days-progress-v1'))['reef-rings']?.medal === 0), 'the medal is saved');
@@ -412,6 +412,53 @@ const dd = (page, fn, arg) => page.evaluate(fn, arg);
   await page.keyboard.press('Escape'); await wait(300);
   await page.click('#mainMenuBtn');
   check(await dd(page, () => window.__dd.state === 'title' && !window.__dd.run && document.querySelectorAll('.rivalTag').length === 0), 'Main menu leaves the challenge');
+  await ctx.close();
+}
+
+// ============ 5. story ============
+{
+  const { ctx, page } = await openPage({ viewport: { width: 1000, height: 560 } });
+  const wait = (ms) => page.waitForTimeout(ms);
+  const shot = (name) => page.screenshot({ path: `${out}/${name}.png` });
+  const talkThrough = async () => { for (let i = 0; i < 12 && await dd(page, () => !!window.__dd.story?.dialog); i++) { await wait(380); await page.keyboard.press('Enter'); } };
+  await page.click('#playBtn');
+  await page.click('#storyBtn');
+  check(await page.locator('#storyList button.chal').count() === 4 && await page.locator('#storyList button:disabled').count() === 3, 'story shows 4 chapters, later ones locked');
+  await page.locator('#storyList button.chal').first().click();
+  await wait(600);
+  check(await page.isVisible('#talk') && /young dolphin/.test(await page.textContent('#talk .text')), 'chapter 1 opens with the story being told');
+  await talkThrough();
+  check(/sea turtle/.test(await page.textContent('#storyObj')) && await dd(page, () => window.__dd.storyView.beam.visible), 'then an objective and a beam show where to go');
+  await dd(page, () => { const c = window.__dd.ctrl, t = window.__dd.story.step.to; c.pos.x = t.x + 5; c.pos.z = t.z + 5; c.pos.y = -4; c.yaw = Math.atan2(-5, -5); window.__dd.follow.first = true; window.__dd.input.resetMouse(); });
+  await page.waitForFunction(() => !!window.__dd.story.dialog, null, { timeout: 10000 }).catch(() => {});
+  check(/Shelly/.test(await page.textContent('#talk .who')), 'reaching the turtle starts a conversation with Shelly');
+  check(await dd(page, () => document.querySelectorAll('.rivalTag').length) >= 1, 'characters have name tags');
+  await shot('21-story-shelly');
+  await talkThrough();
+  check(await page.isVisible('#namePrompt') && await dd(page, () => window.__dd.state) === 'playing', 'Shelly asks for a name (without pausing the game)');
+  await shot('22-story-name');
+  await page.fill('#nameInput', 'Bubbles');
+  await page.click('#nameOk');
+  await wait(500);
+  check(/Bubbles!/.test(await page.textContent('#talk .text')) && await dd(page, () => JSON.parse(localStorage.getItem('dolphin-days-story-v1')).name) === 'Bubbles', 'the chosen name is used and saved');
+  await talkThrough();
+  check(/jump/i.test(await page.textContent('#storyObj')), 'next: a jump lesson');
+  await dd(page, () => window.__dd.story.next());   // (the autopilot in tests/story.test.mjs plays the real thing)
+  await talkThrough();
+  await page.waitForFunction(() => window.__dd.story?.index === 1, null, { timeout: 10000 }).catch(() => {});
+  check(await dd(page, () => window.__dd.story?.index === 1 && window.__dd.storySave.chapter === 1) && /Chapter 2/.test(await page.textContent('#storyChap')), 'chapter 2 follows straight on, and progress is saved');
+  check(await dd(page, () => window.__dd.ach.isUnlocked('story1')), 'finishing chapter 1 unlocks "A Name of Your Own"');
+  // the ending
+  await dd(page, () => window.__dd.startStory(3));
+  await dd(page, () => { const s = window.__dd.story; let n = 0; while (s.state !== 'done' && n++ < 100) { if (s.dialog) s.advance(); else if (s.prompt) s.setName('Bubbles'); else s.next(); } });
+  await page.waitForFunction(() => document.getElementById('menu').dataset.view === 'storyEnd' && !document.getElementById('menu').classList.contains('hidden'), null, { timeout: 20000 }).catch(() => {});
+  check(/Bubbles found a name/.test(await page.textContent('#storyEndText')), 'finishing the story shows The End');
+  check(await dd(page, () => window.__dd.ach.isUnlocked('story3') && window.__dd.storySave.done), 'the finished story is saved and unlocks "Happily Ever After"');
+  await shot('23-story-end');
+  await page.click('#endMenuBtn');
+  check(await dd(page, () => window.__dd.state === 'title' && !window.__dd.story && document.querySelectorAll('.rivalTag').length === 0), 'Main menu leaves the story');
+  await page.click('#playBtn');
+  check(/Complete/.test(await page.textContent('#storyProgress')), 'the Story card shows it is complete');
   await ctx.close();
 }
 

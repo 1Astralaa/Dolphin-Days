@@ -10,7 +10,7 @@ export const SETS = [
   { id: 'roam', name: 'Free Roam', icon: '🧭' },
   { id: 'tricks', name: 'Tricks', icon: '🐬' },
   { id: 'challenges', name: 'Challenges', icon: '🏅' },
-  { id: 'story', name: 'Story', icon: '📖', soon: 'Arrives with Story mode' },
+  { id: 'story', name: 'Story', icon: '📖' },
 ];
 
 // how many challenges have at least `medal` (0 gold, 1 silver, 2 bronze)
@@ -52,8 +52,8 @@ export const ACHIEVEMENTS = [
   { id: 'allGold', set: 'challenges', icon: '👑', name: 'Perfectionist', desc: 'Win gold in every challenge', goal: CHALLENGES.length, v: (s, c) => medalsAtLeast(c, 0) },
 
   // ---- Story (unlock once Story mode arrives) ----
-  { id: 'story1', set: 'story', icon: '📖', name: 'A Name of Your Own', desc: 'Begin the story', goal: 1, v: (s) => s.storyStarted || 0 },
-  { id: 'story2', set: 'story', icon: '🤝', name: 'New Friends', desc: 'Meet every character', goal: 1, v: (s) => s.storyFriends || 0 },
+  { id: 'story1', set: 'story', icon: '📖', name: 'A Name of Your Own', desc: 'Finish chapter 1 of the story', goal: 1, v: (s) => s.storyStarted || 0 },
+  { id: 'story2', set: 'story', icon: '🤝', name: 'New Friends', desc: 'Meet Shelly, Rio and Zip', goal: 1, v: (s) => s.storyFriends || 0 },
   { id: 'story3', set: 'story', icon: '🌅', name: 'Happily Ever After', desc: 'Finish the story', goal: 1, v: (s) => s.storyDone || 0 },
 ];
 

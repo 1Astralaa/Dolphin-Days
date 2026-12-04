@@ -6,6 +6,7 @@ import { MUSIC_CREDITS } from '../audio/sound.js';
 import { CHALLENGES, fmtTime, ordinal, medalName } from '../modes/challenges.js';
 import { drawMap } from './map.js';
 import { SETS, ACHIEVEMENTS } from '../modes/achievements.js';
+import { CHAPTERS, DEFAULT_NAME } from '../modes/story.js';
 
 const HELP = {
   kbm: [
@@ -32,7 +33,7 @@ const HELP = {
 };
 
 export class Menu {
-  constructor(root, { input, settings, sound, progress, mapInfo, achievements, achContext, onPlay, onResume, onRestart, onMainMenu, onFreeSwim, onChallenge }) {
+  constructor(root, { input, settings, sound, progress, mapInfo, achievements, achContext, story, onPlay, onResume, onRestart, onMainMenu, onFreeSwim, onChallenge, onStory, onStoryEndFree }) {
     this.mapInfo = mapInfo;
     this.ach = achievements; this.achContext = achContext; this.achSet = SETS[0].id;
     this.progress = progress;
@@ -40,7 +41,8 @@ export class Menu {
     this.root = root;
     this.input = input;
     this.settings = settings;
-    this.cb = { onPlay, onResume, onRestart, onMainMenu, onFreeSwim, onChallenge };
+    this.cb = { onPlay, onResume, onRestart, onMainMenu, onFreeSwim, onChallenge, onStory, onStoryEndFree };
+    this.story = story;
     this.mode = 'title';
     this.q = (s) => root.querySelector(s);
     this.schemeBtns = [...root.querySelectorAll('[data-scheme]')];
@@ -54,6 +56,10 @@ export class Menu {
     this.q('#playBtn').addEventListener('click', () => this.cb.onPlay());
     // modes and challenges
     this.q('#freeBtn').addEventListener('click', () => this.cb.onFreeSwim());
+    this.q('#storyBtn').addEventListener('click', () => this.openStory());
+    this.q('#storyBack').addEventListener('click', () => this.back());
+    this.q('#endFreeBtn').addEventListener('click', () => this.cb.onStoryEndFree());
+    this.q('#endMenuBtn').addEventListener('click', () => this.cb.onMainMenu());
     this.q('#chalBtn').addEventListener('click', () => this.openChallenges());
     this.q('#modesBack').addEventListener('click', () => this.back());
     this.q('#chalBack').addEventListener('click', () => this.back());
@@ -110,6 +116,8 @@ export class Menu {
     if (v === 'modes') return this.q('#freeBtn');
     if (v === 'challenges') return this.q('#chalList button') || this.q('#chalBack');
     if (v === 'results') return this.q('#retryBtn');
+    if (v === 'story') return [...this.root.querySelectorAll('#storyList button:not(:disabled)')].pop() || this.q('#storyBack');
+    if (v === 'storyEnd') return this.q('#endFreeBtn');
     if (v === 'map') return this.q('#mapBack');
     if (v === 'settings') return this.q('#settingsBack');
     if (v === 'achievements') return this.q('#achTabs button.on') || this.q('#achBack');
@@ -267,6 +275,38 @@ export class Menu {
       list.append(b);
     }
   }
+  // ---------- story ----------
+  openStory() {
+    this.buildStory();
+    this.root.dataset.mode = this.mode = 'title';
+    this.openView('story');
+  }
+  buildStory() {
+    const list = this.q('#storyList');
+    list.textContent = '';
+    const sv = this.story;
+    CHAPTERS.forEach((c, i) => {
+      const done = sv.done || i < sv.chapter, current = !sv.done && i === sv.chapter, locked = !done && !current;
+      const b = document.createElement('button');
+      b.className = `chal${locked ? ' locked' : ''}`;
+      b.disabled = locked;
+      b.innerHTML = '<span class="ic"></span><span><b></b><small></small></span><span class="best"></span>';
+      b.querySelector('.ic').textContent = locked ? '🔒' : done ? '✓' : '▶';
+      b.querySelector('b').textContent = `Chapter ${i + 1}: ${c.title}`;
+      b.querySelector('small').textContent = locked ? `Finish chapter ${i} to unlock` : c.blurb;
+      b.querySelector('.best').textContent = done ? 'Play again' : current ? (i === 0 ? 'Start' : 'Continue') : '';
+      b.addEventListener('click', () => this.cb.onStory(i));
+      list.append(b);
+    });
+  }
+  storyProgress() {
+    const sv = this.story;
+    return sv.done ? 'Complete ✓' : sv.chapter > 0 ? `Chapter ${sv.chapter + 1} of ${CHAPTERS.length}` : '';
+  }
+  showStoryEnd() {
+    this.q('#storyEndText').textContent = `${this.story.name || DEFAULT_NAME} found a name, three good friends and a home. Thanks for playing! The whole archipelago is still yours to explore in Free Swim.`;
+    this.show('results', 'storyEnd');
+  }
   medalCount() {
     const n = CHALLENGES.filter((c) => (this.progress[c.id]?.medal ?? -1) >= 0).length;
     return `${n} / ${CHALLENGES.length} medals`;
@@ -324,9 +364,10 @@ export class Menu {
       return;
     }
     if (from === 'results') { this.cb.onMainMenu(); this.openChallenges(); return; }
-    this.root.dataset.view = from === 'challenges' ? 'modes' : 'main';
+    if (from === 'storyEnd') { this.cb.onMainMenu(); return; }
+    this.root.dataset.view = from === 'challenges' || from === 'story' ? 'modes' : 'main';
     this.render();
-    const to = { credits: '#creditsBtn', news: '#newsBtn', modes: '#playBtn', challenges: '#chalBtn', map: '#mapBtn', achievements: '#achBtn',
+    const to = { credits: '#creditsBtn', news: '#newsBtn', modes: '#playBtn', challenges: '#chalBtn', map: '#mapBtn', achievements: '#achBtn', story: '#storyBtn',
       settings: this.mode === 'pause' ? '#pauseSettingsBtn' : '#settingsBtn' }[from];
     if (this.input.gamepad.connected) this.focus(this.q(to) || this.primaryButton());
   }
@@ -361,6 +402,7 @@ export class Menu {
     this.q('#musicVal').textContent = s.musicVol;
     this.q('#sfxVal').textContent = s.sfxVol;
     this.q('#medalCount').textContent = this.medalCount();
+    if (this.story) this.q('#storyProgress').textContent = this.storyProgress();
     if (this.ach) { const c = this.ach.count(); this.q('#achCount').textContent = `${c.got}/${c.total}`; }
     this.renderPadStatus();
   }

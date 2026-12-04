@@ -18,6 +18,8 @@ import { ChallengeRun, challengeById, loadProgress, saveResult } from './modes/c
 import { ChallengeView } from './modes/challengeView.js';
 import { Explore, loadExplore, SHELLS } from './modes/explore.js';
 import { ShellsView } from './modes/exploreView.js';
+import { StoryRun, CHAPTERS, loadStory, saveStory } from './modes/story.js';
+import { StoryView } from './modes/storyView.js';
 
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -76,6 +78,31 @@ const chalView = new ChallengeView(scene, {
   count: $('countdown'), tags: $('tags'), hint: $('jumpHint'),
 });
 let run = null, resultsTimer = 0;
+
+// ---------- story ----------
+const storySave = loadStory();
+const storyView = new StoryView(scene, {
+  panel: $('story'), chap: $('storyChap'), obj: $('storyObj'), arrow: $('storyArrow'), dist: $('storyDist'), tags: $('tags'),
+  talk: $('talk'), face: document.querySelector('#talk .face'), who: document.querySelector('#talk .who'), text: document.querySelector('#talk .text'), more: document.querySelector('#talk .more'),
+  prompt: $('namePrompt'), nameInput: $('nameInput'), ideas: $('nameIdeas'), nameOk: $('nameOk'), card: $('chapterCard'),
+});
+let story = null, storyEndTimer = 0, talkShownAt = 0;
+// tap / Space / A / Enter: show the whole line, or go on to the next one
+function storyAdvance() {
+  if (!story || !story.dialog || state !== 'playing') return;
+  if (performance.now() - talkShownAt < 350) return;   // don't skip a line by accident (e.g. still pressing jump)
+  if (storyView.typing) { storyView.finishTyping(); talkShownAt = performance.now() - 200; return; }
+  story.advance();
+}
+storyView.onAdvance = storyAdvance;
+storyView.onName = (name) => {
+  if (!story) return;
+  story.setName(name);
+  saveStory(storySave);
+  if (input.scheme === 'kbm') input.kbm.lock();   // the click on "That's me!" lets us capture the mouse again
+};
+addEventListener('keydown', (e) => { if (story && e.target?.tagName !== 'INPUT' && (e.code === 'Enter' || e.code === 'Space')) storyAdvance(); });
+addEventListener('mousedown', (e) => { if (story && story.dialog && input.scheme === 'kbm' && input.kbm.locked && e.button === 0) storyAdvance(); });
 
 // ---------- free swim: places to discover, golden shells to collect ----------
 const explore = new Explore(loadExplore());
@@ -147,7 +174,59 @@ function startChallenge(id) {
   chalView.countdown('3');
   begin();
 }
-function endChallenge() { run = null; chalView.clear(); }
+function endChallenge() { run = null; chalView.clear(); endStory(); }
+function endStory() { story = null; storyView.clear(); storyEndTimer = 0; }
+function startStory(i) {
+  if (!CHAPTERS[i]) return;
+  if (state === 'paused' || state === 'results') leaveToTitle();
+  endChallenge();
+  story = new StoryRun(i, storySave);
+  ctrl.reset();
+  const st = story.start;
+  ctrl.pos.x = st.x; ctrl.pos.y = st.y; ctrl.pos.z = st.z; ctrl.yaw = st.yaw;
+  follow.first = true; input.resetMouse();
+  storyView.start(story);
+  storyView.chapterCard(i);
+  begin();
+  handleStoryEvents(story.take());
+}
+// story events (from starting a step, or from update)
+function handleStoryEvents(events) {
+  for (const e of events) {
+    if (e.type === 'say') { storyView.say(e.who, e.text, story.name); talkShownAt = performance.now(); sound.ui('move'); }
+    if (e.type === 'namePrompt') { input.kbm.unlock(); storyView.askName(storySave.name); }
+    if (e.type === 'named') hud.show(`Hello, ${e.name}!`, true);
+    if (e.type === 'objective') storyView.hideTalk();
+    if (e.type === 'ring') { sound.ui('ring'); fx.bubbleBurst(e.x, Math.min(e.y, -0.5), e.z, 16); input.rumble(0.25); }
+    if (e.type === 'pearl') { sound.ui('shell'); fx.bubbleBurst(e.x, Math.min(e.y, -0.3), e.z, 18); hud.show(`Pearl ${e.count} / ${e.total}`); input.rumble(0.25); }
+    if (e.type === 'found') { sound.ui('shell'); fx.bubbleBurst(e.x, Math.min(e.y, -0.3), e.z, 14); hud.show(`Hatchling ${e.count} / ${e.total}`); input.rumble(0.25); }
+    if (e.type === 'arch') sound.ui('trick');
+    if (e.type === 'met') ach.max('storyFriends', ['shelly', 'rio', 'zip'].every((id) => storySave.met.includes(id)) ? 1 : 0);
+    if (e.type === 'chapterDone') onChapterDone(e.index);
+  }
+}
+function onChapterDone(index) {
+  storyView.hideTalk();
+  storySave.chapter = Math.max(storySave.chapter, index + 1);
+  if (index === 0) ach.max('storyStarted', 1);
+  sound.ui('finish');
+  const nextIndex = index + 1;
+  if (nextIndex >= CHAPTERS.length) {
+    storySave.done = true;
+    ach.max('storyDone', 1);
+    saveStory(storySave);
+    storyView.endCard('The End');
+    storyEndTimer = 3.2;
+    return;
+  }
+  saveStory(storySave);
+  // the next chapter follows straight on, from right here
+  const nextRun = new StoryRun(nextIndex, storySave);
+  storyView.continueWith(nextRun);
+  story = nextRun;
+  storyView.chapterCard(nextIndex);
+  handleStoryEvents(story.take());
+}
 function begin() {
   enterPlay();
   if (input.scheme === 'touch') {
@@ -167,6 +246,7 @@ function pause() {
 function resume() { if (state === 'paused') enterPlay(); }
 function restart() {
   if (run) { const id = run.def.id; state = 'title'; startChallenge(id); return; }
+  if (story) { const i = story.index; state = 'title'; startStory(i); return; }
   ctrl.reset(); follow.first = true; input.resetMouse(); enterPlay();
 }
 function leaveToTitle() {
@@ -184,6 +264,17 @@ function toMainMenu() {
   sound.setMusic('menu');
   menu.show('title');
 }
+// the story is over
+function showStoryEnd() {
+  state = 'results';
+  input.kbm.unlock();
+  body.classList.remove('playing');
+  $('hud').classList.add('hidden');
+  storyView.clear();
+  story = null;
+  sound.setPaused(true);
+  menu.showStoryEnd();
+}
 // a challenge is over: save the result and show it
 function showResults() {
   state = 'results';
@@ -200,15 +291,17 @@ function showResults() {
 const menu = new Menu($('menu'), {
   input, settings, sound, progress, onPlay: start, achievements: ach, achContext: achCtx,
   mapInfo: () => ({ explore, pos: ctrl.pos, yaw: ctrl.yaw, shellTotal: SHELLS.length }), onResume: resume, onRestart: restart, onMainMenu: toMainMenu,
-  onFreeSwim: startFree, onChallenge: startChallenge,
+  onFreeSwim: startFree, onChallenge: startChallenge, story: storySave, onStory: startStory,
+  onStoryEndFree: () => { leaveToTitle(); startFree(); },
 });
 $('version').textContent = `v${GAME_VERSION}` + (VERSION === 'dev' ? ' (dev)' : ` · build ${VERSION}`);
 $('menuBtn').addEventListener('click', pause);
 input.kbm.onLockChange = (locked) => {
   body.classList.toggle('locked', locked);
-  if (!locked && state === 'playing' && input.scheme === 'kbm') pause(); // Esc releases the mouse -> menu
+  if (!locked && state === 'playing' && input.scheme === 'kbm' && !storyView.prompting) pause(); // (the name picker frees the mouse on purpose) // Esc releases the mouse -> menu
 };
 addEventListener('keydown', (e) => {
+  if (e.target?.tagName === 'INPUT' && e.code !== 'Escape') return;   // typing a name
   if (e.code === 'Escape' && menu.visible && $('menu').dataset.view !== 'main') { sound.ui('back'); menu.back(); return; }
   if (e.code === 'KeyM' && state === 'playing') { pause(); menu.openMap(); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -234,6 +327,11 @@ function frame(now) {
   let inp = playing ? input.update(dt) : idleInput;
   if (run && playing && run.inputLocked) inp = holdInput;              // waiting for GO
   if (run && run.state === 'done') inp = idleInput;                     // race over: cruise along
+  if (story && playing) {
+    if (story.dialog && inp.jump) storyAdvance();                       // jump / A / the touch jump button continue a conversation
+    if (storyView.prompting) storyView.pollPad(input.gamepad);
+    if (story.inputLocked || story.state === 'done') inp = holdInput;   // stay put while talking
+  }
   const events = debug.paused || state === 'paused' ? [] : ctrl.update(dt, inp, time);
   for (const e of events) {
     if (e.type === 'breach') { fx.splash(e.x, e.z, e.power * 0.6, time); input.rumble(e.power * 0.3); }
@@ -267,6 +365,10 @@ function frame(now) {
     }
     if (run.state === 'done' && state === 'playing' && (resultsTimer -= dt) <= 0) showResults();
   }
+  if (story && state !== 'paused') {
+    handleStoryEvents(story.update(dt, ctrl, events));
+    if (storyEndTimer > 0 && state === 'playing' && (storyEndTimer -= dt) <= 0) showStoryEnd();
+  }
   // achievement stats
   if (playing && !debug.paused) {
     if (ctrl.mode === 'swim') { ach.add('distance', ctrl.speed * dt); ach.max('maxDepth', -ctrl.pos.y); }
@@ -274,7 +376,7 @@ function frame(now) {
   }
   updateAchievements(dt);
   // free swim: discoveries and shells
-  if (!run && playing) {
+  if (!run && !story && playing) {
     for (const e of explore.update(ctrl.pos)) {
       if (e.type === 'discover') { hud.show(`Discovered: ${e.place.name}`, true); sound.ui('discover'); input.rumble(0.3); }
       if (e.type === 'shell') {
@@ -293,9 +395,10 @@ function frame(now) {
   if (!debug.freeCam) follow.update(dt, ctrl, time, state === 'title' ? null : input.aim);
   world.update(dt, time, camera, ctrl.pos);
   if (run) chalView.update(dt, time, camera);
-  shells.group.visible = !run;
-  $('hudShells').classList.toggle('hidden', !!run);
-  if (!run) shells.update(dt, time);
+  if (story) storyView.update(dt, time, camera);
+  shells.group.visible = !run && !story;
+  $('hudShells').classList.toggle('hidden', !!run || !!story);
+  if (!run && !story) shells.update(dt, time);
   fx.update(dt, time, ctrl);
   sound.update(dt, ctrl, camera.position.y < waveH(camera.position.x, camera.position.z, time), playing);
   hud.update(dt, ctrl, perf.fps);
@@ -306,10 +409,11 @@ function frame(now) {
 requestAnimationFrame(frame);
 if (params.has('play')) startFree();
 else if (params.get('challenge')) startChallenge(params.get('challenge'));
+else if (params.has('story')) startStory(Number(params.get('story')) || 0);
 
 // handles for automated tests / debugging in the console
 window.__dd = {
-  THREE, scene, camera, renderer, ctrl, input, follow, world, menu, debug, settings, sound, progress, chalView, explore, shells, ach,
+  THREE, scene, camera, renderer, ctrl, input, follow, world, menu, debug, settings, sound, progress, chalView, explore, shells, ach, storyView, storySave, startStory, get story() { return story; },
   get run() { return run; }, startChallenge, startFree,
   get state() { return state; }, pause, resume, get fps() { return perf.fps; },
 };

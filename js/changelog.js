@@ -3,6 +3,21 @@
 // and players see a "NEW" badge until they open the list.
 export const CHANGELOG = [
   {
+    version: '0.12.0',
+    date: '2026-12-04',
+    title: 'Story mode',
+    changes: [
+      'New: Story mode, a short story in four chapters',
+      'Wake up on the reef with no name, and choose one when Shelly the sea turtle asks (Kai, unless you pick another)',
+      'Follow Rio the spinner dolphin through rings, leap through Arch Rock and learn to spin',
+      'Help Zip the sailfish find his lucky pearls around the Old Shipwreck, then race him to the Blue Hole',
+      'Find Shelly\'s lost hatchlings in the Kelp Forest and lead them home to Turtle Cove',
+      'Characters talk in a conversation box: tap it, or press Space, Enter, A or Jump to continue',
+      'Your progress and your name are saved; replay any chapter you have finished',
+      'The three Story achievements can now be unlocked',
+    ],
+  },
+  {
     version: '0.11.0',
     date: '2026-12-04',
     title: 'Smooth mouse controls',

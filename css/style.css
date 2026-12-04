@@ -69,7 +69,8 @@ body[data-scheme="kbm"] .only-kbm { display: flex !important; }
 
 /* changelog view */
 #menu:not([data-view="news"]) .view-news, #menu:not([data-view="credits"]) .view-credits, #menu:not([data-view="main"]) .view-main,
-#menu:not([data-view="map"]) .view-map, #menu:not([data-view="settings"]) .view-settings, #menu:not([data-view="achievements"]) .view-achievements, #menu:not([data-view="modes"]) .view-modes, #menu:not([data-view="challenges"]) .view-challenges, #menu:not([data-view="results"]) .view-results { display: none; }
+#menu:not([data-view="map"]) .view-map, #menu:not([data-view="settings"]) .view-settings, #menu:not([data-view="achievements"]) .view-achievements, #menu:not([data-view="modes"]) .view-modes, #menu:not([data-view="challenges"]) .view-challenges, #menu:not([data-view="results"]) .view-results,
+#menu:not([data-view="story"]) .view-story, #menu:not([data-view="storyEnd"]) .view-storyEnd { display: none; }
 #menu[data-mode="results"] { background: rgba(6, 40, 62, 0.55); }
 
 /* game modes */
@@ -262,6 +263,44 @@ body[data-scheme="touch"].playing #touch { display: block; }
 #achPop.show { animation: achIn 3.2s ease-out forwards; }
 @keyframes achIn { 0% { opacity: 0; transform: translate(-50%, -30px); } 10% { opacity: 1; transform: translate(-50%, 0); } 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -20px); } }
 
+/* ---------- story ---------- */
+#menu .card.view-story { width: min(900px, 100%); }
+#menu button.chal.locked { opacity: 0.45; }
+.end-text { max-width: 520px; margin: 0 auto 6px; line-height: 1.5; font-size: 16px; }
+#story { position: absolute; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%); text-align: center; background: rgba(5, 40, 60, 0.45); border-radius: 14px; padding: 5px 18px 7px; text-shadow: 0 2px 4px rgba(0,0,0,0.4); max-width: 80vw; }
+#storyChap { font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--sand); }
+#storyObj { font-size: 17px; font-weight: 800; }
+#story.talking #storyObj { display: none; }
+#storyArrow { position: absolute; left: 50%; top: calc(76px + env(safe-area-inset-top)); transform: translateX(-50%); text-align: center; font-size: 12px; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+#storyArrow .arr { width: 0; height: 0; margin: 0 auto 2px; border-left: 13px solid transparent; border-right: 13px solid transparent; border-bottom: 26px solid #ffd36e; transform: rotate(var(--a, 0rad)); filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4)); }
+#talk { position: fixed; z-index: 7; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(720px, calc(100% - 24px)); display: grid; grid-template-columns: 58px 1fr 20px; gap: 12px; align-items: center;
+  background: rgba(5, 40, 60, 0.88); border: 2px solid var(--c, #fff); border-radius: 18px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); cursor: pointer; user-select: none; -webkit-user-select: none; }
+#talk .face { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 32px; background: color-mix(in srgb, var(--c, #fff) 30%, transparent); border: 2px solid var(--c, #fff); }
+#talk .who { display: block; color: var(--c, #fff); font-size: 15px; }
+#talk .text { margin: 2px 0 0; font-size: 17px; line-height: 1.4; min-height: 2.8em; }
+#talk.narrator .text { font-style: italic; }
+#talk .more { align-self: end; opacity: 0; color: var(--sand); }
+#talk .more.ready { opacity: 1; animation: bob 1s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(3px); } }
+#namePrompt { position: fixed; z-index: 8; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100% - 24px)); text-align: center;
+  background: rgba(5, 40, 60, 0.92); border: 2px solid #7ff6ea; border-radius: 20px; padding: 16px; box-shadow: 0 12px 40px rgba(0,0,0,0.4); }
+#namePrompt > b { display: block; font-size: 20px; margin-bottom: 10px; }
+#nameInput { width: 100%; box-sizing: border-box; font: inherit; font-size: 22px; font-weight: 800; text-align: center; color: #fff; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.3); border-radius: 12px; padding: 8px; }
+#nameInput:focus { outline: none; border-color: #ffd36e; }
+#nameIdeas { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0 12px; }
+#namePrompt button { font: inherit; font-weight: 800; color: #fff; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.25); border-radius: 999px; padding: 5px 14px; cursor: pointer; }
+#namePrompt button.on { border-color: #ffd36e; background: rgba(255, 211, 110, 0.2); }
+#namePrompt button.pad-focus { outline: 3px solid #7ff6ea; outline-offset: 2px; }
+#namePrompt button.primary { background: linear-gradient(#ffd36e, #ff9f45); color: #3a2400; border: 0; font-size: 18px; padding: 9px 30px; }
+#chapterCard { position: fixed; z-index: 6; left: 50%; top: 36%; transform: translate(-50%, -50%); text-align: center; opacity: 0; pointer-events: none; text-shadow: 0 4px 0 #0b5f8a, 0 8px 24px rgba(0,0,0,0.4); }
+#chapterCard small { display: block; font-size: 16px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: var(--sand); }
+#chapterCard b { font-size: 44px; font-weight: 900; }
+#chapterCard.show { animation: chapIn 3.4s ease-out forwards; }
+@keyframes chapIn { 0% { opacity: 0; transform: translate(-50%, -40%); } 12% { opacity: 1; transform: translate(-50%, -50%); } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* touch: keep the conversation clear of the Boost / Jump buttons (Jump also continues it) */
+body[data-scheme="touch"] #talk { left: calc(12px + env(safe-area-inset-left)); transform: none; width: min(620px, calc(100% - 250px - env(safe-area-inset-left) - env(safe-area-inset-right))); }
+
 /* phones held sideways: a smaller, tidier menu */
 @media (max-height: 460px) {
   .logo { font-size: 30px; }
@@ -283,4 +322,15 @@ body[data-scheme="touch"].playing #touch { display: block; }
   .tabs { margin-bottom: 6px; }
   #menu .news-item { padding: 6px 12px; font-size: 14px; }
   #achPop { top: calc(8px + env(safe-area-inset-top)); }
+  #storyObj { font-size: 14px; }
+  #storyArrow { top: calc(58px + env(safe-area-inset-top)); }
+  #talk { grid-template-columns: 42px 1fr 16px; padding: 8px 10px; gap: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); width: min(620px, calc(100% - 24px)); }
+  #talk .face { width: 42px; height: 42px; font-size: 24px; }
+  #talk .text { font-size: 14px; }
+  #talk .who { font-size: 13px; }
+  #namePrompt { padding: 10px 14px; }
+  #namePrompt > b { font-size: 16px; margin-bottom: 6px; }
+  #nameInput { font-size: 18px; padding: 5px; }
+  #nameIdeas { margin: 6px 0 8px; }
+  #chapterCard b { font-size: 32px; }
 }

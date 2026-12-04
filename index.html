@@ -45,6 +45,15 @@
 <body>
 <canvas id="gl"></canvas>
 <div id="fade"></div>
+<!-- story: conversation box, name picker, chapter title card -->
+<div id="talk" class="hidden"><div class="face"></div><div class="body"><b class="who"></b><p class="text"></p></div><div class="more">▼</div></div>
+<form id="namePrompt" class="hidden" autocomplete="off">
+  <b>What's your name?</b>
+  <input id="nameInput" type="text" spellcheck="false" enterkeyhint="done">
+  <div id="nameIdeas"></div>
+  <button id="nameOk" class="primary" type="submit">That's me!</button>
+</form>
+<div id="chapterCard"></div>
 <div id="achPop"><div class="ic"></div><div><small>Achievement unlocked</small><b></b></div></div>
 
 <!-- touch controls: floating joystick on the left, buttons on the right -->
@@ -68,6 +77,8 @@
   <div id="jumpHint" class="hidden">Jump through!</div>
   <div id="countdown"></div>
   <div id="tags"></div>
+  <div id="story" class="hidden"><div id="storyChap"></div><div id="storyObj"></div></div>
+  <div id="storyArrow" class="hidden"><div class="arr"></div><div id="storyDist"></div></div>
   <div id="lockHint">Click to steer with the mouse</div>
   <button id="menuBtn" title="Menu" aria-label="Menu">☰</button>
   <div id="fps"></div>
@@ -101,12 +112,26 @@
   <div class="card view-modes">
     <h2 class="news-title">Choose a mode</h2>
     <div class="modes">
+      <button id="storyBtn" class="mode"><b>Story</b><span>Meet the locals and find your name.</span><em id="storyProgress"></em></button>
       <button id="freeBtn" class="mode"><b>Free Swim</b><span>Explore the island at your own pace.</span></button>
       <button id="chalBtn" class="mode"><b>Challenges</b><span>Races, rings and tricks. Win medals!</span><em id="medalCount"></em></button>
-      <button class="mode soon" disabled><b>Story</b><span>Coming soon</span></button>
       <button class="mode soon" disabled><b>Open World</b><span>Coming soon</span></button>
     </div>
     <div class="actions"><button id="modesBack">Back</button></div>
+  </div>
+
+  <!-- story chapters -->
+  <div class="card view-story">
+    <h2 class="news-title">Story</h2>
+    <div id="storyList" class="chal-list"></div>
+    <div class="actions"><button id="storyBack">Back</button></div>
+  </div>
+
+  <!-- the end of the story -->
+  <div class="card view-storyEnd">
+    <h2 class="news-title">The End</h2>
+    <p id="storyEndText" class="end-text"></p>
+    <div class="actions"><button id="endFreeBtn" class="primary">Free Swim</button><button id="endMenuBtn">Main menu</button></div>
   </div>
 
   <!-- challenge list -->

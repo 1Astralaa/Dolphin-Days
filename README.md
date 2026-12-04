@@ -94,7 +94,21 @@ Press **Play** to choose a mode:
 | Trick Show | 60 seconds of jumps, spins and combos (jump again within 3 s of landing) | by score |
 | Ring Rush | endless rings; each one adds a little less time to the clock | by rings |
 
-- **Story** and **Open World** are coming next.
+- **Story:** a short story in four chapters (see below).
+- **Open World** is coming next.
+
+### Story
+
+A young dolphin wakes up on the reef with no name. In four short chapters (about 5 to 10 minutes in all) it meets the locals:
+
+| Chapter | What happens |
+|---|---|
+| 1. A Name of Your Own | Shelly the sea turtle asks your name (pick one or type your own; *Kai* by default) and teaches you to leap |
+| 2. Rio | follow Rio the spinner dolphin through rings to Arch Rock, jump through the arch and learn to spin |
+| 3. Zip | find Zip the sailfish's three lucky pearls around the Old Shipwreck, then race him to the Blue Hole |
+| 4. Home Again | find Shelly's three lost hatchlings in the Kelp Forest and lead them home to Turtle Cove |
+
+Characters talk in a conversation box: tap it, or press Space, Enter, A or the Jump button to continue. An objective at the top, a beam of light and an arrow show where to go. Each chapter leads straight into the next; progress and the name are saved, and finished chapters can be replayed from the Story menu. The story is in `js/modes/story.js` (runs in Node); `tests/story.test.mjs` checks every spot is open water and has an autopilot play the whole story.
 
 ### Achievements
 
@@ -105,7 +119,7 @@ Press **Play** to choose a mode:
 | 🧭 Free Roam | discover places, collect golden shells, dive 40 m deep, jump through Arch Rock, swim 10 km |
 | 🐬 Tricks | first leap, double and triple spins, big air, long hang time, 100 jumps |
 | 🏅 Challenges | first gold, beat Rio, win the Reef Cup, a 3x trick combo, a medal (or gold) in every challenge |
-| 📖 Story | unlock with Story mode (coming soon) |
+| 📖 Story | finish chapter 1, meet Shelly, Rio and Zip, finish the story |
 
 Unlocked achievements and the stats behind them are saved in the browser. They're defined in `js/modes/achievements.js`; `tests/achievements.test.mjs` checks them, including that the hardest trick goals can really be reached.
 
@@ -177,11 +191,14 @@ js/
     explore.js       Free Swim goals: place discoveries and golden shells (runs in Node)
     exploreView.js   the golden shells
     achievements.js  achievement sets, goals, stats and unlocking (runs in Node)
+    story.js         Story mode: chapters, conversations, objectives, characters' movement, saving (runs in Node)
+    storyView.js     story characters, markers, pearls, hatchlings, conversation box, name picker
 tools/stamp.py       version-stamps a copy of the site for publishing (cache-busting)
 .github/workflows/   GitHub Pages publishing
 tests/
   sim.test.mjs       headless gameplay + model tests (Node)
   achievements.test.mjs  achievement sets and unlocking (Node)
+  story.test.mjs     story places and an autopilot that plays the whole story (Node)
   challenges.test.mjs challenge courses, medals and rivals, checked with an autopilot (Node)
   smoke.mjs          browser test: plays with each control scheme (simulated controller too), checks for errors
 ```

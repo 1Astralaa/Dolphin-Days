@@ -35,7 +35,7 @@ export class KeyboardMouse {
     this.onLockChange = null;   // (locked) => void, set by the Input manager
 
     addEventListener('keydown', (e) => {
-      if (!this.enabled) return;
+      if (!this.enabled || e.target?.tagName === 'INPUT') return;   // typing a name
       if (Object.values(KEYS).some((k) => k.includes(e.code))) e.preventDefault();
       if (!this.keys.has(e.code) && KEYS.jump.includes(e.code)) this.jumpQueued = true;
       this.keys.add(e.code);
